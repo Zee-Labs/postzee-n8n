@@ -1,66 +1,91 @@
-# Introduction
-[Postiz](https://postiz.com) is a powerful social media scheduling tool that allows you to manage your social media accounts efficiently.
+# n8n-nodes-postzee
 
-You can use n8n to automate your workflow and post to multiple social media platforms at once.
+Este é um nó comunitário do n8n que permite usar o [Postzee](https://postzee.app) em seus workflows do n8n.
 
-You can [self-host](https://docs.postiz.com/introduction) Postiz or use our [cloud version](https://platform.postiz.com).
-For example: Load news from Reddit >> Make it a video with AI >> Post it to your social media accounts.
+Postzee é uma plataforma poderosa de agendamento e automação de mídias sociais que permite gerenciar suas contas de redes sociais de forma eficiente.
 
-Postiz supports: X, LinkedIn, BlueSky, Instagram, Facebook, TikTok, YouTube, Pinterest, Dribbble, Telegram, Discord, Slack, Threads, Lemmy, Reddit, Mastodon, Warpcast, Nostr and VK.
+[n8n](https://n8n.io/) é uma plataforma de automação de workflows [fair-code licensed](https://docs.n8n.io/reference/license/).
 
-You can learn how to use Postiz + n8n after installation here:
-https://youtu.be/c50u3K3xsCI
+## Instalação
 
----
+Siga o [guia de instalação](https://docs.n8n.io/integrations/community-nodes/installation/) na documentação de nós comunitários do n8n.
 
-> Note
-> If you are self-hosting Postiz on port 5000 (reverse proxy),
-> Your host must end with /api for example:
-> http://yourdomain.com/api
+### Instalação Rápida
 
-Alternatively, you can use the SDK with curl, check the [Postiz API documentation](https://docs.postiz.com/public-api) for more information.
+1. Vá em **Settings** (Configurações) na sua instância n8n
+2. Clique em **Community Nodes** (Nós Comunitários)
+3. Clique em **Install** (Instalar)
+4. Digite `n8n-nodes-postzee` no campo npm Package Name
+5. Clique em **Install** (Instalar)
 
----
+### Instalação Manual (sem Docker)
 
-## Installation (quick installation)
+Vá para o diretório de instalação do n8n (geralmente `~/.n8n`):
 
-- Click on settings
-- Click on Community Nodes
-- Click on Install
-- Add "n8n-nodes-postiz" to "npm Package Name"
-- Click on Install
-
-![community-node.png](community-node.png)
-
----
-
-## Installation (non-docker - manual installation)
-Go to your n8n installation usually located at `~/.n8n`.
-Check if you have the `custom` folder, if not create it and create a new package.json file inside.
 ```bash
-mkdir -p ~/.n8n/custom
-npm init -y
+cd ~/.n8n/custom
+npm install n8n-nodes-postzee
 ```
 
-Then install the Postiz node package:
-```
-npm install n8n-nodes-postiz
-```
+### Instalação com Docker
 
-## For docker users (manual installation)
-Create a new folder on your host machine, for example `~/n8n-custom-nodes`, and create a new package.json file inside:
+Crie uma pasta para nós customizados e instale o pacote:
+
 ```bash
 mkdir -p ~/n8n-custom-nodes
+cd ~/n8n-custom-nodes
 npm init -y
+npm install n8n-nodes-postzee
 ```
 
-install the Postiz node package:
+Depois monte a pasta ao executar o n8n:
+
 ```bash
-npm install n8n-nodes-postiz
+docker run -it --rm \
+  --name n8n \
+  -p 5678:5678 \
+  -e N8N_CUSTOM_EXTENSIONS="~/n8n-custom-nodes" \
+  -v ~/.n8n:/home/node/.n8n \
+  n8nio/n8n
 ```
 
-When you run the n8n docker container, mount the custom nodes folder to the container:
-Add the following environment variable to your docker run command:
-```
-N8N_CUSTOM_EXTENSIONS="~/n8n-custom-nodes"
-```
+## Operações
+
+O nó Postzee suporta as seguintes operações:
+
+- **Create Post** - Agendar posts para suas contas de redes sociais
+- **Delete Post** - Deletar um post agendado ou publicado
+- **Get Channels** - Obter lista de canais de redes sociais conectados
+- **Get Posts** - Obter uma lista de seus posts agendados/publicados
+- **Upload File** - Fazer upload de arquivos de mídia para usar em seus posts
+
+## Credenciais
+
+Você precisa obter uma chave de API da sua conta Postzee:
+
+1. Faça login na sua [conta Postzee](https://platform.postzee.app)
+2. Vá em Settings → API Keys (Configurações → Chaves de API)
+3. Gere uma nova chave de API
+4. Copie e cole na configuração de credenciais do n8n
+
+## Compatibilidade
+
+- Requer n8n versão 0.199.0 ou superior
+- Node.js 20.15 ou superior
+
+## Recursos
+
+* [Documentação de nós comunitários do n8n](https://docs.n8n.io/integrations/community-nodes/)
+* [Documentação da API Postzee](https://docs.postzee.app/api)
+* [Site Postzee](https://postzee.app)
+
+## Suporte
+
+Para problemas ou dúvidas:
+- Crie uma issue neste repositório
+- Entre em contato com o suporte Postzee em contato@postzee.app
+- Visite nossa documentação em https://docs.postzee.app
+
+## Licença
+
+[MIT](LICENSE.md)

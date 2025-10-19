@@ -1,32 +1,33 @@
 import {
 	IExecuteFunctions,
 	IDataObject,
+	ILoadOptionsFunctions,
 	INodeExecutionData,
+	INodePropertyOptions,
 	INodeType,
 	INodeTypeDescription,
 	NodeOperationError,
 } from 'n8n-workflow';
-import { NodeConnectionType } from 'n8n-workflow';
-import { postizApiRequest } from './GenericFunctions';
+import { postzeeApiRequest } from './GenericFunctions';
 
-export class Postiz implements INodeType {
+export class Postzee implements INodeType {
 	description: INodeTypeDescription = {
-		displayName: 'Postiz',
-		name: 'postiz',
+		displayName: 'Postzee',
+		name: 'postzee',
 		// eslint-disable-next-line n8n-nodes-base/node-class-description-icon-not-svg
-		icon: 'file:postiz.png',
+		icon: 'file:postzee.png',
 		group: ['output'],
 		version: 1,
 		subtitle: '={{$parameter["operation"]}}',
-		description: 'Consume Postiz API',
+		description: 'Consume Postzee API',
 		defaults: {
-			name: 'Postiz',
+			name: 'Postzee',
 		},
-		inputs: [NodeConnectionType.Main],
-		outputs: [NodeConnectionType.Main],
+		inputs: ['main'],
+		outputs: ['main'],
 		credentials: [
 			{
-				name: 'postizApi',
+				name: 'postzeeApi',
 				required: true,
 			},
 		],
@@ -40,20 +41,14 @@ export class Postiz implements INodeType {
 					{
 						name: 'Create Post',
 						value: 'createPost',
-						description: 'Schedule a post to Postiz',
-						action: 'Schedule a post to postiz',
+						description: 'Schedule a post to Postzee',
+						action: 'Schedule a post to postzee',
 					},
 					{
 						name: 'Delete Post',
 						value: 'deletePost',
 						description: 'Delete a post by ID',
 						action: 'Delete a post by id',
-					},
-					{
-						name: 'Generate Video',
-						value: 'generateVideo',
-						description: 'Generate videos with AI',
-						action: 'Generate videos with AI',
 					},
 					{
 						name: 'Get Channels',
@@ -70,162 +65,11 @@ export class Postiz implements INodeType {
 					{
 						name: 'Upload File',
 						value: 'uploadFile',
-						description: 'Upload a file to Postiz',
-						action: 'Upload a file to postiz',
-					},
-					{
-						name: 'Video Function',
-						value: 'videoFunction',
-						description: 'Execute video-related functions like loading voices',
-						action: 'Execute video related functions',
+						description: 'Upload a file to Postzee',
+						action: 'Upload a file to postzee',
 					},
 				],
 				default: 'createPost',
-			},
-			// Generate Video parameters
-			{
-				displayName: 'Video Type',
-				name: 'videoType',
-				type: 'string',
-				displayOptions: {
-					show: {
-						operation: ['generateVideo'],
-					},
-				},
-				default: 'image-text-slides',
-				required: true,
-				description: 'Type of video to generate (e.g., image-text-slides, veo3)',
-			},
-			{
-				displayName: 'Output Format',
-				name: 'output',
-				type: 'options',
-				displayOptions: {
-					show: {
-						operation: ['generateVideo'],
-					},
-				},
-				options: [
-					{
-						name: 'Vertical',
-						value: 'vertical',
-					},
-					{
-						name: 'Horizontal',
-						value: 'horizontal',
-					},
-				],
-				default: 'vertical',
-				required: true,
-				description: 'Video output format',
-			},
-			{
-				displayName: 'Custom Parameters',
-				name: 'customParameters',
-				placeholder: 'Add Custom Parameter',
-				type: 'fixedCollection',
-				typeOptions: {
-					multipleValues: true,
-				},
-				displayOptions: {
-					show: {
-						operation: ['generateVideo'],
-					},
-				},
-				default: {},
-				options: [
-					{
-						name: 'parameter',
-						displayName: 'Parameter',
-						values: [
-							{
-								displayName: 'Key',
-								name: 'key',
-								type: 'string',
-								default: '',
-								required: true,
-								description: 'Parameter key (e.g., voice, images)',
-							},
-							{
-								displayName: 'Value',
-								name: 'value',
-								type: 'string',
-								default: '',
-								required: true,
-								description: 'Parameter value',
-							},
-						],
-					},
-				],
-				description:
-					'Custom parameters for video generation (e.g., prompt: "description", voice: voice-ID, images: [{"ID":"...","path":"..."}])',
-			},
-			// Video Function parameters
-			{
-				displayName: 'Function Name',
-				name: 'functionName',
-				type: 'string',
-				displayOptions: {
-					show: {
-						operation: ['videoFunction'],
-					},
-				},
-				default: '',
-				required: true,
-				description: 'Video function to execute (e.g., loadVoices)',
-			},
-			{
-				displayName: 'Identifier',
-				name: 'identifier',
-				type: 'string',
-				displayOptions: {
-					show: {
-						operation: ['videoFunction'],
-					},
-				},
-				default: '',
-				required: true,
-				description: 'Identifier for the video function (e.g., image-text-slides)',
-			},
-			{
-				displayName: 'Additional Parameters',
-				name: 'additionalParameters',
-				placeholder: 'Add Parameter',
-				type: 'fixedCollection',
-				typeOptions: {
-					multipleValues: true,
-				},
-				displayOptions: {
-					show: {
-						operation: ['videoFunction'],
-					},
-				},
-				default: {},
-				options: [
-					{
-						name: 'parameter',
-						displayName: 'Parameter',
-						values: [
-							{
-								displayName: 'Key',
-								name: 'key',
-								type: 'string',
-								default: '',
-								required: true,
-								description: 'Parameter key',
-							},
-							{
-								displayName: 'Value',
-								name: 'value',
-								type: 'string',
-								default: '',
-								required: true,
-								description: 'Parameter value',
-							},
-						],
-					},
-				],
-				description: 'Additional parameters for the video function',
 			},
 			// CreatePost parameters
 			{
@@ -347,7 +191,7 @@ export class Postiz implements INodeType {
 								default: '',
 								required: true,
 								description:
-									'ID of the channel (you can get from the get channels operation or from the Postiz UI)',
+									'ID of the channel (you can get from the get channels operation or from the Postzee dashboard)',
 							},
 							{
 								displayName: 'Group',
@@ -568,14 +412,17 @@ export class Postiz implements INodeType {
 			{
 				displayName: 'Customer',
 				name: 'customer',
-				type: 'string',
+				type: 'options',
+				typeOptions: {
+					loadOptionsMethod: 'getCustomers',
+				},
 				displayOptions: {
 					show: {
 						operation: ['getPosts'],
 					},
 				},
 				default: '',
-				description: 'Customer ID for filtering posts (optional)',
+				description: 'Filter posts by customer. Leave as "All Customers" to show posts from all customers.',
 			},
 			// UploadFile parameters
 			{
@@ -606,6 +453,46 @@ export class Postiz implements INodeType {
 				description: 'ID of the post to delete',
 			},
 		],
+	};
+
+	methods = {
+		loadOptions: {
+			async getCustomers(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				try {
+					const customers = await postzeeApiRequest.call(this, 'GET', '/customers');
+
+					// If array is empty or undefined
+					if (!customers || customers.length === 0) {
+						return [
+							{
+								name: 'All Customers',
+								value: '',
+							},
+						];
+					}
+
+					// If there are customers
+					return [
+						{
+							name: 'All Customers',
+							value: '',
+						},
+						...customers.map((customer: any) => ({
+							name: customer.name,
+							value: customer.id,
+						})),
+					];
+				} catch (error) {
+					// In case of error, return default option
+					return [
+						{
+							name: 'All Customers',
+							value: '',
+						},
+					];
+				}
+			},
+		},
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
@@ -703,7 +590,7 @@ export class Postiz implements INodeType {
 						posts,
 					};
 
-					responseData = await postizApiRequest.call(this, 'POST', '/posts', body);
+					responseData = await postzeeApiRequest.call(this, 'POST', '/posts', body);
 				}
 
 				if (operation === 'getPosts') {
@@ -717,7 +604,7 @@ export class Postiz implements INodeType {
 						...(customer && { customer }),
 					};
 
-					responseData = await postizApiRequest.call(this, 'GET', '/posts', {}, query);
+					responseData = await postzeeApiRequest.call(this, 'GET', '/posts', {}, query);
 				}
 
 				if (operation === 'uploadFile') {
@@ -740,69 +627,16 @@ export class Postiz implements INodeType {
 
 					const formData = new FormData();
 					formData.append('file', blob, binaryData.fileName);
-					responseData = await postizApiRequest.call(this, 'POST', '/upload', formData);
+					responseData = await postzeeApiRequest.call(this, 'POST', '/upload', formData);
 				}
 
 				if (operation === 'getIntegrations') {
-					responseData = await postizApiRequest.call(this, 'GET', '/integrations');
+					responseData = await postzeeApiRequest.call(this, 'GET', '/integrations');
 				}
 
 				if (operation === 'deletePost') {
 					const postId = this.getNodeParameter('postId', i) as string;
-					responseData = await postizApiRequest.call(this, 'DELETE', `/posts/${postId}`);
-				}
-
-				if (operation === 'generateVideo') {
-					const videoType = this.getNodeParameter('videoType', i) as string;
-					const output = this.getNodeParameter('output', i) as string;
-					const customParametersParam = this.getNodeParameter('customParameters', i, {}) as any;
-
-					const body: any = {
-						type: videoType,
-						output,
-						customParams: {},
-					};
-
-					// Add custom parameters dynamically
-					if (customParametersParam.parameter && customParametersParam.parameter.length > 0) {
-						customParametersParam.parameter.forEach((param: any) => {
-							// Try to parse JSON values, otherwise use as string
-							try {
-								body.customParams[param.key] = JSON.parse(param.value);
-							} catch {
-								body.customParams[param.key] = param.value;
-							}
-						});
-					}
-
-					responseData = await postizApiRequest.call(this, 'POST', '/generate-video', body);
-				}
-
-				if (operation === 'videoFunction') {
-					const functionName = this.getNodeParameter('functionName', i) as string;
-					const identifier = this.getNodeParameter('identifier', i) as string;
-					const additionalParametersParam = this.getNodeParameter(
-						'additionalParameters',
-						i,
-						{},
-					) as any;
-
-					const body: any = {
-						functionName,
-						identifier,
-					};
-
-					// Add additional parameters dynamically
-					if (
-						additionalParametersParam.parameter &&
-						additionalParametersParam.parameter.length > 0
-					) {
-						additionalParametersParam.parameter.forEach((param: any) => {
-							body[param.key] = param.value;
-						});
-					}
-
-					responseData = await postizApiRequest.call(this, 'POST', '/video/function', body);
+					responseData = await postzeeApiRequest.call(this, 'DELETE', `/posts/${postId}`);
 				}
 
 				const executionData = this.helpers.constructExecutionMetaData(

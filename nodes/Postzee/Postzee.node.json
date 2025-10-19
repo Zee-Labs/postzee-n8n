@@ -1,17 +1,17 @@
 {
-	"node": "n8n-nodes-base.postiz",
+	"node": "n8n-nodes-base.postzee",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
 	"categories": ["Social Media", "Scheduling"],
 	"resources": {
 		"credentialDocumentation": [
 			{
-				"url": "https://docs.postiz.com/public-api"
+				"url": "https://docs.postzee.app/api"
 			}
 		],
 		"primaryDocumentation": [
 			{
-				"url": "https://docs.postiz.com/public-api"
+				"url": "https://docs.postzee.app/api"
 			}
 		]
 	}

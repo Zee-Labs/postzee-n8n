@@ -1,22 +1,20 @@
 {
-  "name": "n8n-nodes-postiz",
-  "version": "0.2.17",
-  "description": "The ultimate social media scheduling tool",
+  "name": "n8n-nodes-postzee",
+  "version": "0.1.0",
+  "description": "Postzee integration for n8n - The ultimate social media scheduling automation",
   "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "postzee",
     "social media",
-    "scheduling tool",
-    "social media scheduling tool",
-    "n8n-community-node-package"
+    "automation",
+    "scheduling"
   ],
   "license": "MIT",
-  "homepage": "https://postiz.com",
+  "homepage": "https://postzee.app",
   "author": {
-    "name": "Nevo David",
-    "email": "nevo@postiz.com"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/gitroomhq/postiz-n8n"
+    "name": "Postzee Team",
+    "email": "contato@postzee.app"
   },
   "engines": {
     "node": ">=20.15"
@@ -37,10 +35,10 @@
   "n8n": {
     "n8nNodesApiVersion": 1,
     "credentials": [
-      "dist/credentials/PostizApi.credentials.js"
+      "dist/credentials/PostzeeApi.credentials.js"
     ],
     "nodes": [
-      "dist/nodes/Postiz/Postiz.node.js"
+      "dist/nodes/Postzee/Postzee.node.js"
     ]
   },
   "devDependencies": {

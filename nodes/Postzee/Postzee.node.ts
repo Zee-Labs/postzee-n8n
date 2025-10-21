@@ -18,7 +18,7 @@ export class Postzee implements INodeType {
 		icon: 'file:postzee.png',
 		group: ['output'],
 		version: 1,
-		subtitle: '={{$parameter["operation"]}}',
+		subtitle: '={{$parameter["operation"] === "createPost" ? "Create Post" : $parameter["operation"] === "getPosts" ? "Get Posts" : $parameter["operation"] === "deletePost" ? "Delete Post" : $parameter["operation"] === "getIntegrations" ? "Get Channels" : $parameter["operation"] === "uploadFile" ? "Upload File" : "Postzee"}}',
 		description: 'Consume Postzee API',
 		defaults: {
 			name: 'Postzee',
@@ -41,32 +41,32 @@ export class Postzee implements INodeType {
 					{
 						name: 'Create Post',
 						value: 'createPost',
-						description: 'Schedule a post to Postzee',
-						action: 'Schedule a post to postzee',
+						description: 'Schedule a post to social media',
+						action: 'Create post',
 					},
 					{
 						name: 'Delete Post',
 						value: 'deletePost',
 						description: 'Delete a post by ID',
-						action: 'Delete a post by id',
+						action: 'Delete post',
 					},
 					{
 						name: 'Get Channels',
 						value: 'getIntegrations',
-						description: 'Get a list of connected channels',
-						action: 'Get a list of connected channels',
+						description: 'Get list of connected social media channels',
+						action: 'Get channels',
 					},
 					{
 						name: 'Get Posts',
 						value: 'getPosts',
-						description: 'Get a list of posts',
-						action: 'Get a list of posts',
+						description: 'Get list of posts',
+						action: 'Get posts',
 					},
 					{
 						name: 'Upload File',
 						value: 'uploadFile',
 						description: 'Upload a file to Postzee',
-						action: 'Upload a file to postzee',
+						action: 'Upload file',
 					},
 				],
 				default: 'createPost',
@@ -110,7 +110,7 @@ export class Postzee implements INodeType {
 				},
 				default: false,
 				required: true,
-				description: 'Whether to use short links',
+				description: 'Whether to automatically shorten URLs in your post content for better tracking and cleaner appearance',
 			},
 			{
 				displayName: 'Date',
@@ -127,12 +127,34 @@ export class Postzee implements INodeType {
 				description: 'Date and time to schedule the post',
 			},
 			{
-				displayName: 'Channel',
-				name: 'channel',
+				displayName: 'Platform',
+				name: 'platform',
 				type: 'options',
-				typeOptions: {
-					loadOptionsMethod: 'getChannels',
-				},
+				options: [
+					{ name: '--- Select Platform ---', value: '' },
+					{ name: 'Bluesky', value: 'bluesky' },
+					{ name: 'Dev.to', value: 'devto' },
+					{ name: 'Discord', value: 'discord' },
+					{ name: 'Dribbble', value: 'dribbble' },
+					{ name: 'Facebook Page', value: 'facebook' },
+					{ name: 'Farcaster', value: 'farcaster' },
+					{ name: 'Hashnode', value: 'hashnode' },
+					{ name: 'Instagram (Facebook Business)', value: 'instagram' },
+					{ name: 'Instagram (Standalone)', value: 'instagram-standalone' },
+					{ name: 'Lemmy', value: 'lemmy' },
+					{ name: 'LinkedIn (Personal)', value: 'linkedin' },
+					{ name: 'LinkedIn Page', value: 'linkedin-page' },
+					{ name: 'Mastodon', value: 'mastodon' },
+					{ name: 'Mastodon (Custom Instance)', value: 'mastodon-custom' },
+					{ name: 'Medium', value: 'medium' },
+					{ name: 'Pinterest', value: 'pinterest' },
+					{ name: 'Reddit', value: 'reddit' },
+					{ name: 'Slack', value: 'slack' },
+					{ name: 'Threads', value: 'threads' },
+					{ name: 'TikTok', value: 'tiktok' },
+					{ name: 'X (Twitter)', value: 'x' },
+					{ name: 'YouTube', value: 'youtube' },
+				],
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
@@ -140,7 +162,28 @@ export class Postzee implements INodeType {
 				},
 				default: '',
 				required: true,
-				description: 'Select the social media channel where you want to post',
+				description: 'Select the social media platform where you want to post',
+			},
+			{
+				displayName: 'Channel Name or ID',
+				name: 'channel',
+				type: 'options',
+				typeOptions: {
+					loadOptionsMethod: 'getChannelsByPlatform',
+					loadOptionsDependsOn: ['platform'],
+				},
+				displayOptions: {
+					show: {
+						operation: ['createPost'],
+					},
+					hide: {
+						platform: [''],
+					},
+				},
+				default: '',
+				required: true,
+				placeholder: 'Select a channel...',
+				description: 'Select the channel. Only channels from the selected platform will be shown. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
 			},
 			{
 				displayName: 'Group',
@@ -198,6 +241,7 @@ export class Postzee implements INodeType {
 						operation: ['createPost'],
 					},
 					hide: {
+						platform: [''],
 						channel: [''],
 					},
 				},
@@ -212,6 +256,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['instagram', 'instagram-standalone'],
 					},
 					hide: {
 						channel: [''],
@@ -228,7 +273,7 @@ export class Postzee implements INodeType {
 					},
 				],
 				default: 'post',
-				description: 'Instagram: Type of post (Post or Story). Only applies if posting to Instagram.',
+				description: 'Instagram: Type of post (Post or Story)',
 			},
 			{
 				displayName: 'Instagram: Collaborators',
@@ -241,6 +286,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['instagram', 'instagram-standalone'],
 					},
 					hide: {
 						channel: [''],
@@ -263,7 +309,7 @@ export class Postzee implements INodeType {
 						],
 					},
 				],
-				description: 'Instagram: Collaborators to tag. Only applies if posting to Instagram.',
+				description: 'Instagram: Collaborators to tag',
 			},
 			// LinkedIn Settings
 			{
@@ -273,13 +319,14 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['linkedin', 'linkedin-page'],
 					},
 					hide: {
 						channel: [''],
 					},
 				},
 				default: false,
-				description: 'LinkedIn: Whether to post multiple images as a carousel. Only applies if posting to LinkedIn.',
+				description: 'Whether to post multiple images as a carousel',
 			},
 			// X (Twitter) Settings
 			{
@@ -289,6 +336,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['x'],
 					},
 					hide: {
 						channel: [''],
@@ -296,7 +344,7 @@ export class Postzee implements INodeType {
 				},
 				default: '',
 				placeholder: 'https://x.com/i/communities/1493446837214187523',
-				description: 'X (Twitter): Community URL to post to. Format: https://x.com/i/communities/{id}. Only applies if posting to X.',
+				description: 'X (Twitter): Community URL to post to. Format: https://x.com/i/communities/{ID}.',
 			},
 			// Facebook Settings
 			{
@@ -306,6 +354,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['facebook'],
 					},
 					hide: {
 						channel: [''],
@@ -313,7 +362,7 @@ export class Postzee implements INodeType {
 				},
 				default: '',
 				placeholder: 'https://example.com',
-				description: 'Facebook: Optional URL to attach to the post. Only applies if posting to Facebook.',
+				description: 'Facebook: Optional URL to attach to the post',
 			},
 			// YouTube Settings
 			{
@@ -323,6 +372,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['youtube'],
 					},
 					hide: {
 						channel: [''],
@@ -330,7 +380,7 @@ export class Postzee implements INodeType {
 				},
 				default: '',
 				placeholder: 'My amazing video',
-				description: 'YouTube: Video title (required for YouTube, max 100 characters). Only applies if posting to YouTube.',
+				description: 'YouTube: Video title (required, max 100 characters)',
 			},
 			{
 				displayName: 'YouTube: Privacy',
@@ -339,6 +389,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['youtube'],
 					},
 					hide: {
 						channel: [''],
@@ -359,7 +410,7 @@ export class Postzee implements INodeType {
 					},
 				],
 				default: 'public',
-				description: 'YouTube: Video privacy setting. Only applies if posting to YouTube.',
+				description: 'YouTube: Video privacy setting',
 			},
 			{
 				displayName: 'YouTube: Tags',
@@ -372,6 +423,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['youtube'],
 					},
 					hide: {
 						channel: [''],
@@ -394,7 +446,7 @@ export class Postzee implements INodeType {
 						],
 					},
 				],
-				description: 'YouTube: Video tags. Only applies if posting to YouTube.',
+				description: 'YouTube: Video tags',
 			},
 			// TikTok Settings
 			{
@@ -404,6 +456,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['tiktok'],
 					},
 					hide: {
 						channel: [''],
@@ -411,7 +464,7 @@ export class Postzee implements INodeType {
 				},
 				default: '',
 				placeholder: 'My TikTok video (max 90 chars)',
-				description: 'TikTok: Video title (optional, max 90 characters). Only applies if posting to TikTok.',
+				description: 'TikTok: Video title (optional, max 90 characters)',
 			},
 			{
 				displayName: 'TikTok: Privacy Level',
@@ -420,6 +473,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['tiktok'],
 					},
 					hide: {
 						channel: [''],
@@ -444,7 +498,7 @@ export class Postzee implements INodeType {
 					},
 				],
 				default: 'PUBLIC_TO_EVERYONE',
-				description: 'TikTok: Privacy level for the video. Only applies if posting to TikTok.',
+				description: 'TikTok: Privacy level for the video',
 			},
 			{
 				displayName: 'TikTok: Allow Duet',
@@ -453,13 +507,14 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['tiktok'],
 					},
 					hide: {
 						channel: [''],
 					},
 				},
 				default: true,
-				description: 'TikTok: Whether to allow duet. Only applies if posting to TikTok.',
+				description: 'Whether to allow duet',
 			},
 			{
 				displayName: 'TikTok: Allow Stitch',
@@ -468,13 +523,14 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['tiktok'],
 					},
 					hide: {
 						channel: [''],
 					},
 				},
 				default: true,
-				description: 'TikTok: Whether to allow stitch. Only applies if posting to TikTok.',
+				description: 'Whether to allow stitch',
 			},
 			{
 				displayName: 'TikTok: Allow Comments',
@@ -483,13 +539,14 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['tiktok'],
 					},
 					hide: {
 						channel: [''],
 					},
 				},
 				default: true,
-				description: 'TikTok: Whether to allow comments. Only applies if posting to TikTok.',
+				description: 'Whether to allow comments',
 			},
 			// Medium Settings
 			{
@@ -499,6 +556,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['medium'],
 					},
 					hide: {
 						channel: [''],
@@ -506,7 +564,7 @@ export class Postzee implements INodeType {
 				},
 				default: '',
 				placeholder: 'Article title',
-				description: 'Medium: Article title (required for Medium). Only applies if posting to Medium.',
+				description: 'Medium: Article title (required)',
 			},
 			{
 				displayName: 'Medium: Subtitle',
@@ -515,6 +573,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['medium'],
 					},
 					hide: {
 						channel: [''],
@@ -522,7 +581,7 @@ export class Postzee implements INodeType {
 				},
 				default: '',
 				placeholder: 'Article subtitle',
-				description: 'Medium: Article subtitle (required for Medium). Only applies if posting to Medium.',
+				description: 'Medium: Article subtitle (required)',
 			},
 			{
 				displayName: 'Medium: Tags',
@@ -535,6 +594,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['medium'],
 					},
 					hide: {
 						channel: [''],
@@ -557,7 +617,7 @@ export class Postzee implements INodeType {
 						],
 					},
 				],
-				description: 'Medium: Article tags (max 4). Only applies if posting to Medium.',
+				description: 'Medium: Article tags (max 4)',
 			},
 			// Pinterest Settings
 			{
@@ -567,6 +627,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['pinterest'],
 					},
 					hide: {
 						channel: [''],
@@ -574,7 +635,7 @@ export class Postzee implements INodeType {
 				},
 				default: '',
 				placeholder: 'Board name',
-				description: 'Pinterest: Board name (required for Pinterest). Only applies if posting to Pinterest.',
+				description: 'Pinterest: Board name (required)',
 			},
 			{
 				displayName: 'Pinterest: Pin Title',
@@ -583,6 +644,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['pinterest'],
 					},
 					hide: {
 						channel: [''],
@@ -590,7 +652,7 @@ export class Postzee implements INodeType {
 				},
 				default: '',
 				placeholder: 'Pin title (max 100 chars)',
-				description: 'Pinterest: Pin title (optional, max 100 characters). Only applies if posting to Pinterest.',
+				description: 'Pinterest: Pin title (optional, max 100 characters)',
 			},
 			{
 				displayName: 'Pinterest: Link',
@@ -599,6 +661,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['createPost'],
+						platform: ['pinterest'],
 					},
 					hide: {
 						channel: [''],
@@ -606,7 +669,7 @@ export class Postzee implements INodeType {
 				},
 				default: '',
 				placeholder: 'https://example.com',
-				description: 'Pinterest: Destination link for the pin. Only applies if posting to Pinterest.',
+				description: 'Pinterest: Destination link for the pin',
 			},
 			{
 				displayName: 'Content Items',
@@ -643,12 +706,13 @@ export class Postzee implements INodeType {
 								name: 'id',
 								type: 'string',
 								default: '',
-								description: 'Content ID (optional)',
+								placeholder: 'Leave empty for new posts',
+								description: 'Content Item ID. Leave empty for new posts. Only provide this when editing an existing content item to update it instead of creating a new one.',
 							},
 							{
-								displayName: 'Images',
+								displayName: 'Images/Videos',
 								name: 'image',
-								placeholder: 'Add Image',
+								placeholder: 'Add Image/Video',
 								type: 'fixedCollection',
 								typeOptions: {
 									multipleValues: true,
@@ -657,28 +721,28 @@ export class Postzee implements INodeType {
 								options: [
 									{
 										name: 'imageItem',
-										displayName: 'Image',
+										displayName: 'Media',
 										values: [
 											{
-												displayName: 'ID',
+												displayName: 'Media ID',
 												name: 'id',
 												type: 'string',
 												default: '',
 												required: true,
-												description: 'Image ID',
+												description: 'Media ID returned from Upload File operation',
 											},
 											{
-												displayName: 'Path',
+												displayName: 'Media URL',
 												name: 'path',
 												type: 'string',
 												default: '',
 												required: true,
-												description: 'Image path/URL',
+												description: 'URL/path of the uploaded media file',
 											},
 										],
 									},
 								],
-								description: 'Images for this content item',
+								description: 'Images and videos for this content item',
 							},
 						],
 					},
@@ -713,7 +777,7 @@ export class Postzee implements INodeType {
 				description: 'End date for filtering posts (UTC)',
 			},
 			{
-				displayName: 'Customer',
+				displayName: 'Customer Name or ID',
 				name: 'customer',
 				type: 'options',
 				typeOptions: {
@@ -725,7 +789,7 @@ export class Postzee implements INodeType {
 					},
 				},
 				default: '',
-				description: 'Filter posts by customer. Leave as "All Customers" to show posts from all customers.',
+				description: 'Filter posts by customer. Leave as "All Customers" to show posts from all customers. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
 			},
 			// UploadFile parameters
 			{
@@ -804,7 +868,7 @@ export class Postzee implements INodeType {
 					if (!integrations || integrations.length === 0) {
 						return [
 							{
-								name: 'No channels connected. Please connect a channel in Postzee dashboard first.',
+								name: 'No Channels Connected. Please Connect a Channel in Postzee Dashboard First.',
 								value: '',
 							},
 						];
@@ -825,12 +889,51 @@ export class Postzee implements INodeType {
 					// In case of error, return default option
 					return [
 						{
-							name: 'Error loading channels. Please check your API key.',
+							name: 'Error Loading Channels. Please Check Your API Key.',
 							value: '',
 						},
 					];
 				}
 			},
+
+			async getChannelsByPlatform(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				const platform = this.getNodeParameter('platform') as string;
+
+				if (!platform) {
+					return [];
+				}
+
+				try {
+					const integrations = await postzeeApiRequest.call(this, 'GET', '/integrations');
+
+					// Filter channels by selected platform
+					const platformChannels = integrations.filter((int: any) => {
+						return int.identifier === platform;
+					});
+
+					// If no channels found for this platform, return empty array
+					// n8n will show its default "No items found" message
+					if (!platformChannels || platformChannels.length === 0) {
+						return [];
+					}
+
+					// Return filtered channels
+					return platformChannels.map((integration: any) => {
+						const customerInfo = integration.customer
+							? ` (${integration.customer.name})`
+							: '';
+
+						return {
+							name: `${integration.identifier} - ${integration.name}${customerInfo}`,
+							value: integration.id,
+						};
+					});
+				} catch (error) {
+					// Return empty array on error - n8n will handle the error display
+					return [];
+				}
+			},
+
 		},
 	};
 
@@ -853,6 +956,7 @@ export class Postzee implements INodeType {
 						: new Date().toISOString();
 
 					// Get new root-level parameters
+					const platform = this.getNodeParameter('platform', i) as string;
 					const channelId = this.getNodeParameter('channel', i) as string;
 					const group = this.getNodeParameter('group', i, '') as string;
 					const tagsParam = this.getNodeParameter('tags', i, {}) as any;
@@ -865,11 +969,6 @@ export class Postzee implements INodeType {
 								label: tag.tagName,
 							}))
 						: [];
-
-					// Get channel information to determine platform
-					const integrations = await postzeeApiRequest.call(this, 'GET', '/integrations');
-					const selectedChannel = integrations.find((int: any) => int.id === channelId);
-					const platform = selectedChannel?.providerIdentifier || '';
 
 					// Build platform-specific settings
 					const settings: any = { __type: platform };

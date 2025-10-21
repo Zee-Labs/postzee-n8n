@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-postzee",
-  "version": "0.1.0",
+  "version": "0.3.1",
   "description": "Postzee integration for n8n - The ultimate social media scheduling automation",
   "keywords": [
     "n8n-community-node-package",

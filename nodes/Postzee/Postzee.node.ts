@@ -100,19 +100,6 @@ export class Postzee implements INodeType {
 				description: 'Type of post to create',
 			},
 			{
-				displayName: 'Short Link',
-				name: 'shortLink',
-				type: 'boolean',
-				displayOptions: {
-					show: {
-						operation: ['createPost'],
-					},
-				},
-				default: false,
-				required: true,
-				description: 'Whether to automatically shorten URLs in your post content for better tracking and cleaner appearance',
-			},
-			{
 				displayName: 'Date',
 				name: 'date',
 				type: 'dateTime',
@@ -183,7 +170,7 @@ export class Postzee implements INodeType {
 				default: '',
 				required: true,
 				placeholder: 'Select a channel...',
-				description: 'Select the channel. Only channels from the selected platform will be shown. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+				description: 'Select the channel. Only channels from the selected platform will be shown. ⚠️ If you change the Platform, you must select a new channel from the updated list. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
 			},
 			{
 				displayName: 'Group',
@@ -197,39 +184,6 @@ export class Postzee implements INodeType {
 				default: '',
 				description: 'Group ID for editing existing posts. Leave empty to create a new post with auto-generated group ID. Only provide this if you are editing/replacing an existing post.',
 				placeholder: 'Leave empty for new posts',
-			},
-			{
-				displayName: 'Tags',
-				name: 'tags',
-				placeholder: 'Add Tag',
-				type: 'fixedCollection',
-				typeOptions: {
-					multipleValues: true,
-				},
-				displayOptions: {
-					show: {
-						operation: ['createPost'],
-					},
-				},
-				default: {},
-				options: [
-					{
-						name: 'tag',
-						displayName: 'Tag',
-						values: [
-							{
-								displayName: 'Tag Name',
-								name: 'tagName',
-								type: 'string',
-								default: '',
-								required: true,
-								description: 'Name of the tag for organizing your post (e.g., "Marketing", "Product", "Announcement")',
-								placeholder: 'e.g., Marketing',
-							},
-						],
-					},
-				],
-				description: 'Tags for organizing and categorizing your posts (max 3 tags)',
 			},
 			// Platform-Specific Settings Section
 			{
@@ -670,6 +624,52 @@ export class Postzee implements INodeType {
 				default: '',
 				placeholder: 'https://example.com',
 				description: 'Pinterest: Destination link for the pin',
+			},
+			{
+				displayName: 'Tags',
+				name: 'tags',
+				placeholder: 'Add Tag',
+				type: 'fixedCollection',
+				typeOptions: {
+					multipleValues: true,
+				},
+				displayOptions: {
+					show: {
+						operation: ['createPost'],
+					},
+				},
+				default: {},
+				options: [
+					{
+						name: 'tag',
+						displayName: 'Tag',
+						values: [
+							{
+								displayName: 'Tag Name',
+								name: 'tagName',
+								type: 'string',
+								default: '',
+								required: true,
+								description: 'Name of the tag for organizing your post (e.g., "Marketing", "Product", "Announcement")',
+								placeholder: 'e.g., Marketing',
+							},
+						],
+					},
+				],
+				description: 'Tags for organizing and categorizing your posts (max 3 tags)',
+			},
+			{
+				displayName: 'Short Link',
+				name: 'shortLink',
+				type: 'boolean',
+				displayOptions: {
+					show: {
+						operation: ['createPost'],
+					},
+				},
+				default: false,
+				required: true,
+				description: 'Whether to automatically shorten URLs in your post content for better tracking and cleaner appearance',
 			},
 			{
 				displayName: 'Content Items',

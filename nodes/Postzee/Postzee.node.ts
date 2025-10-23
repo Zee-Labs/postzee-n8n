@@ -975,9 +975,25 @@ export class Postzee implements INodeType {
 
 					// Instagram settings
 					if (platform === 'instagram' || platform === 'instagram-standalone') {
-						settings.post_type = this.getNodeParameter('instagramPostType', i, 'post');
+						// Get post_type with multiple fallback layers
+						let postType = this.getNodeParameter('instagramPostType', i, 'post') as string;
+
+						// Ensure post_type is never null/undefined/empty
+						if (!postType || postType === '' || postType === null || postType === undefined) {
+							postType = 'post';
+						}
+
+						// Validate it's a valid value (only 'post' or 'story')
+						if (postType !== 'post' && postType !== 'story') {
+							postType = 'post';
+						}
+
+						settings.post_type = postType;
+
 						const collaborators = this.getNodeParameter('instagramCollaborators', i, {}) as any;
-						settings.collaborators = collaborators.collaborator || [];
+						settings.collaborators = Array.isArray(collaborators.collaborator)
+							? collaborators.collaborator
+							: [];
 					}
 
 					// LinkedIn settings
@@ -1145,10 +1161,98 @@ export class Postzee implements INodeType {
 
 				returnData.push(...executionData);
 			} catch (error) {
+				// Get operation for error details
+				const operation = this.getNodeParameter('operation', i, '') as string;
+
+				// Build detailed error object with payload for debugging
+				const errorDetails: any = {
+					error: true,
+					message: error?.message || error?.description || String(error),
+					timestamp: new Date().toISOString(),
+					operation,
+				};
+
+				// Add request payload if it's createPost operation
+				if (operation === 'createPost') {
+					try {
+						const platform = this.getNodeParameter('platform', i, '') as string;
+						const channelId = this.getNodeParameter('channel', i, '') as string;
+						const type = this.getNodeParameter('type', i, '') as string;
+
+						errorDetails.requestDetails = {
+							platform,
+							channelId,
+							type,
+						};
+
+						// Try to include the settings that were built
+						try {
+							const tagsParam = this.getNodeParameter('tags', i, {}) as any;
+							const contentItemsParam = this.getNodeParameter('contentItems', i, {}) as any;
+							const tags = tagsParam.tag ? tagsParam.tag.map((tag: any) => ({ value: tag.tagName, label: tag.tagName })) : [];
+							const settings: any = { __type: platform };
+
+							// Rebuild Instagram settings for error details
+							if (platform === 'instagram' || platform === 'instagram-standalone') {
+								let postType = this.getNodeParameter('instagramPostType', i, 'post') as string;
+								if (!postType || postType === '' || postType === null || postType === undefined) {
+									postType = 'post';
+								}
+								if (postType !== 'post' && postType !== 'story') {
+									postType = 'post';
+								}
+								settings.post_type = postType;
+
+								const collaborators = this.getNodeParameter('instagramCollaborators', i, {}) as any;
+								settings.collaborators = Array.isArray(collaborators.collaborator) ? collaborators.collaborator : [];
+							}
+
+							const value = contentItemsParam.contentItem
+								? contentItemsParam.contentItem.map((item: any) => ({
+										content: item.content,
+										id: item.id || '',
+										image: item.image?.imageItem ? item.image.imageItem.map((img: any) => ({ id: img.id, path: img.path })) : [],
+									}))
+								: [];
+
+							errorDetails.bodyAttempted = {
+								type,
+								shortLink: this.getNodeParameter('shortLink', i, false),
+								date: type === 'schedule' ? this.getNodeParameter('date', i, '') : new Date().toISOString(),
+								tags,
+								posts: [{
+									integration: { id: channelId },
+									value,
+									group: this.getNodeParameter('group', i, ''),
+									settings,
+								}],
+							};
+						} catch (e) {
+							errorDetails.bodyReconstructionError = 'Failed to reconstruct body: ' + String(e);
+						}
+					} catch (e) {
+						// Ignore errors getting request details
+					}
+				}
+
+				// Add API response details if available
+				if (error?.response?.data) {
+					errorDetails.apiResponse = error.response.data;
+				}
+
+				if (error?.response?.status) {
+					errorDetails.statusCode = error.response.status;
+				}
+
+				// Add stack trace for debugging (truncated)
+				if (error?.stack) {
+					errorDetails.stackTrace = error.stack.split('\n').slice(0, 5).join('\n');
+				}
+
 				if (this.continueOnFail()) {
-					// Continue processing other items, add error info to results
+					// Continue processing other items, add detailed error info to results
 					const executionErrorData = this.helpers.constructExecutionMetaData(
-						this.helpers.returnJsonArray({ error: error?.description || error?.message || error }),
+						this.helpers.returnJsonArray(errorDetails),
 						{ itemData: { item: i } },
 					);
 					returnData.push(...executionErrorData);

@@ -2,7 +2,7 @@
 
 This is an n8n community node that allows you to use [Postzee](https://postzee.app) in your n8n workflows.
 
-Postzee is a powerful social media scheduling and automation platform that allows you to efficiently manage your social media accounts.
+Postzee is a powerful AI-powered social media management platform that allows you to create, schedule, and automate your social media content — including AI image generation, carousel creation from templates, and multi-platform publishing.
 
 [n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/reference/license/) workflow automation platform.
 
@@ -55,18 +55,115 @@ docker run -it --rm \
 
 The Postzee node supports the following operations:
 
-- **Create Post** - Schedule posts to your social media accounts
-- **Delete Post** - Delete a scheduled or published post
-- **Get Channels** - Get a list of connected social media channels
-- **Get Posts** - Get a list of your scheduled/published posts
-- **Upload File** - Upload media files to use in your posts
+### Content Creation
+
+- **Generate Media with AI** — Generate one or more images using AI models (Nano Banana, GPT Image, Ideogram, etc.). Returns a `jobId` for status polling.
+- **Generate from Template** — Generate images or carousels from a Postzee template. Aspect ratio is determined automatically from the template. Supports 4 modes:
+  - **AI generates everything** — Provide a prompt, AI creates all texts and images. Use `contentSlides` to control how many times the model slide is cloned (0 = use template default layout).
+  - **Manual texts + AI images** — You provide texts, AI generates the images. Use `contentSlides` to control model slide cloning.
+  - **Manual texts + external images** — You provide texts and image URLs (no AI cost). Number of slides is determined by the slots you provide.
+  - **Fully manual** — You provide all content, Postzee just assembles the template. Number of slides is determined by the slots you provide.
+
+### Status & Monitoring
+
+- **Job Status** — Check the status of any generation job (image or carousel). Returns completion status and media URLs when ready. Use this in a loop to poll until generation is complete.
+
+### Publishing
+
+- **Create Post** — Schedule or immediately publish posts to 30+ social media platforms (Instagram, LinkedIn, X, TikTok, Facebook, and more)
+- **Delete Post** — Delete a scheduled or published post by ID
+
+### Media & Channels
+
+- **Upload File** — Upload media files (images/videos) to your Postzee library
+- **Get Channels** — Get a list of your connected social media channels
+- **Get Posts** — Get a list of your scheduled/published posts
+
+## Workflow Examples
+
+### Generate AI Image → Post to Instagram
+
+```
+[Postzee: Generate Media] → [Wait 10s] → [Postzee: Job Status] → [IF success] → [Postzee: Create Post]
+```
+
+1. **Generate Media** — Model: Nano Banana, Prompt: "A sunset over mountains", Quantity: 1
+2. **Wait** — 10 seconds (AI generation time)
+3. **Job Status** — Job ID: `{{$json.jobId}}`
+4. **IF** — Check `{{$json.status}}` equals `success`
+   - **Yes** → Create Post with `{{$json.medias[0].id}}` and `{{$json.medias[0].path}}`
+   - **No** → Loop back to Wait (or handle error if `status === "failed"`)
+
+### Generate Carousel from Template → Post
+
+```
+[Postzee: Generate from Template] → [Wait 30s] → [Postzee: Job Status] → [IF complete] → [Postzee: Create Post]
+```
+
+1. **Generate from Template** — Select template, Mode: AI generates everything, Prompt: "7 productivity tips"
+2. **Wait** — 30 seconds (multiple images being generated)
+3. **Job Status** — Job ID: `{{$json.jobId}}`
+4. **IF** — Check `{{$json.status}}` equals `complete`
+   - **Yes** → Create Post with all medias from `{{$json.medias}}`
+   - **No** → Loop back to Wait
+
+### Automated Daily Content Pipeline
+
+```
+[Schedule Trigger] → [Generate from Template] → [Wait] → [Job Status Loop] → [Create Post to Multiple Platforms]
+```
+
+## Job Status Response
+
+The **Job Status** operation returns a unified response format:
+
+```json
+{
+  "jobId": "abc-123",
+  "jobType": "task",
+  "status": "success",
+  "medias": [
+    {
+      "id": "media-uuid",
+      "path": "https://cdn.postzee.app/image.jpg",
+      "type": "image"
+    }
+  ]
+}
+```
+
+For carousel/batch jobs:
+
+```json
+{
+  "jobId": "group-456",
+  "jobType": "group",
+  "status": "complete",
+  "completed": 7,
+  "total": 7,
+  "medias": [
+    { "id": "media-1", "path": "https://cdn.postzee.app/slide1.jpg", "type": "image", "order": 0 },
+    { "id": "media-2", "path": "https://cdn.postzee.app/slide2.jpg", "type": "image", "order": 1 }
+  ]
+}
+```
+
+**Status values:**
+- `processing` — Generation in progress
+- `success` — Single media completed
+- `complete` — All medias in group completed
+- `failed` — Generation failed (check `error` field)
+
+## Supported Platforms
+
+Instagram, Facebook, LinkedIn, X (Twitter), TikTok, YouTube, Pinterest, Threads, Bluesky, Reddit, Mastodon, Discord, Slack, Medium, Dev.to, Hashnode, and more.
 
 ## Credentials
 
 You need to obtain an API key from your Postzee account:
 
-1. Log in to your [Postzee account](https://dashboard.postzee.app)
-2. Go to Settings → API Keys
+1. Log in to your [Postzee account](https://app.postzee.app)
+2. Go to **Settings → API**
 3. Generate a new API key
 4. Copy and paste it into the n8n credential configuration
 
@@ -78,15 +175,14 @@ You need to obtain an API key from your Postzee account:
 ## Resources
 
 * [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
-* [Postzee API Documentation](https://docs.postzee.app/api)
 * [Postzee Website](https://postzee.app)
+* [Postzee Dashboard](https://app.postzee.app)
 
 ## Support
 
 For issues or questions:
 - Create an issue in this repository
 - Contact Postzee support at contato@postzee.app
-- Visit our documentation at https://docs.postzee.app
 
 ## License
 

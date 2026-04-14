@@ -18,7 +18,7 @@ export class Postzee implements INodeType {
 		icon: 'file:postzee.png',
 		group: ['output'],
 		version: 1,
-		subtitle: '={{$parameter["operation"] === "createPost" ? "Create Post" : $parameter["operation"] === "getPosts" ? "Get Posts" : $parameter["operation"] === "deletePost" ? "Delete Post" : $parameter["operation"] === "getIntegrations" ? "Get Channels" : $parameter["operation"] === "uploadFile" ? "Upload File" : "Postzee"}}',
+		subtitle: '={{$parameter["operation"] === "createPost" ? "Create Post" : $parameter["operation"] === "getPosts" ? "Get Posts" : $parameter["operation"] === "deletePost" ? "Delete Post" : $parameter["operation"] === "getIntegrations" ? "Get Channels" : $parameter["operation"] === "uploadFile" ? "Upload File" : $parameter["operation"] === "generateFromTemplate" ? "Generate from Template" : $parameter["operation"] === "generateMedia" ? "Generate Media" : $parameter["operation"] === "jobStatus" ? "Job Status" : "Postzee"}}',
 		description: 'Consume Postzee API',
 		defaults: {
 			name: 'Postzee',
@@ -41,31 +41,49 @@ export class Postzee implements INodeType {
 					{
 						name: 'Create Post',
 						value: 'createPost',
-						description: 'Schedule a post to social media',
+						description: 'Schedule or publish a post to one or more social media channels (Instagram, LinkedIn, TikTok, etc.)',
 						action: 'Create post',
 					},
 					{
 						name: 'Delete Post',
 						value: 'deletePost',
-						description: 'Delete a post by ID',
+						description: 'Delete a scheduled or published post by its ID',
 						action: 'Delete post',
+					},
+					{
+						name: 'Generate From Template',
+						value: 'generateFromTemplate',
+						description: 'Generate images or carousels from a Postzee template. Supports AI-generated content, manual texts, or fully manual mode. Returns a jobId to track progress.',
+						action: 'Generate from template',
+					},
+					{
+						name: 'Generate Media with AI',
+						value: 'generateMedia',
+						description: 'Generate one or more AI images from a text prompt. Supports multiple models (GPT Image, Nano Banana, Ideogram). Returns a jobId to track progress.',
+						action: 'Generate media with ai',
 					},
 					{
 						name: 'Get Channels',
 						value: 'getIntegrations',
-						description: 'Get list of connected social media channels',
+						description: 'Get all connected social media channels (Instagram, LinkedIn, TikTok, etc.) with their IDs, names, and status',
 						action: 'Get channels',
 					},
 					{
 						name: 'Get Posts',
 						value: 'getPosts',
-						description: 'Get list of posts',
+						description: 'Get list of scheduled and published posts with their status, dates, and linked channels',
 						action: 'Get posts',
+					},
+					{
+						name: 'Job Status',
+						value: 'jobStatus',
+						description: 'Check the status of an AI generation job. Use this in a loop with a Wait node after "Generate Media" or "Generate from Template" to poll until the media is ready.',
+						action: 'Job status',
 					},
 					{
 						name: 'Upload File',
 						value: 'uploadFile',
-						description: 'Upload a file to Postzee',
+						description: 'Upload an image or video file to your Postzee media library. Returns a media ID that can be used in Create Post.',
 						action: 'Upload file',
 					},
 				],
@@ -819,6 +837,228 @@ export class Postzee implements INodeType {
 				required: true,
 				description: 'ID of the post to delete',
 			},
+
+			// ── Generate Media with AI parameters ──
+			{
+				displayName: 'Model',
+				name: 'mediaModel',
+				type: 'options',
+				displayOptions: { show: { operation: ['generateMedia'] } },
+				options: [
+					{ name: 'GPT Image 1', value: 'gpt-image-1', description: 'High quality — OpenAI' },
+					{ name: 'GPT Image 1.5', value: 'gpt-image-1.5', description: 'State of the art — OpenAI' },
+					{ name: 'GPT Image Mini', value: 'gpt-image-1-mini', description: 'Most affordable — OpenAI' },
+					{ name: 'Ideogram V2', value: 'ideogram-v2', description: 'Great for text in images' },
+					{ name: 'Nano Banana', value: 'nano-banana', description: 'Fast and affordable — Google' },
+				],
+				default: 'nano-banana',
+				required: true,
+				description: 'AI model to use for image generation. Each model has different quality, speed, and cost.',
+			},
+			{
+				displayName: 'Prompt',
+				name: 'mediaPrompt',
+				type: 'string',
+				typeOptions: { rows: 4 },
+				displayOptions: { show: { operation: ['generateMedia'] } },
+				default: '',
+				required: true,
+				placeholder: 'A professional photo of a coffee shop with warm lighting',
+				description: 'Describe the image you want to generate. Be specific about style, colors, mood, and composition for better results.',
+			},
+			{
+				displayName: 'Quantity',
+				name: 'mediaQuantity',
+				type: 'number',
+				displayOptions: { show: { operation: ['generateMedia'] } },
+				default: 1,
+				description: 'How many images to generate from the same prompt (1-4). Each image will be a unique variation. More than 1 creates a batch group — use Job Status to track progress.',
+				typeOptions: { minValue: 1, maxValue: 4 },
+			},
+			{
+				displayName: 'Reference Images',
+				name: 'mediaReferenceImages',
+				type: 'fixedCollection',
+				typeOptions: { multipleValues: true, maxValue: 5 },
+				displayOptions: {
+					show: {
+						operation: ['generateMedia'],
+						mediaModel: ['gpt-image-1', 'gpt-image-1.5', 'gpt-image-1-mini', 'nano-banana'],
+					},
+				},
+				default: {},
+				description: 'Optional images for the AI to use as visual reference (e.g. brand logos, product photos). The AI will incorporate these into the generated image. Max 5 images.',
+				options: [
+					{
+						name: 'images',
+						displayName: 'Image',
+						values: [
+							{
+								displayName: 'Image URL',
+								name: 'url',
+								type: 'string',
+								default: '',
+								placeholder: 'https://example.com/my-brand-logo.png',
+								description: 'Public URL of the reference image. Must be accessible by the AI service.',
+							},
+						],
+					},
+				],
+			},
+			{
+				displayName: 'Aspect Ratio',
+				name: 'mediaAspectRatio',
+				type: 'options',
+				displayOptions: { show: { operation: ['generateMedia'] } },
+				options: [
+					{ name: '1:1 Square', value: '1:1', description: 'Instagram feed, profile pictures' },
+					{ name: '9:16 Portrait', value: '9:16', description: 'Stories, Reels, TikTok' },
+					{ name: '16:9 Landscape', value: '16:9', description: 'YouTube, LinkedIn, X/Twitter' },
+				],
+				default: '1:1',
+				description: 'Aspect ratio of the generated image. Choose based on the platform where you will publish.',
+			},
+
+			// ── Job Status parameters ──
+			{
+				displayName: 'Job ID',
+				name: 'jobId',
+				type: 'string',
+				displayOptions: { show: { operation: ['jobStatus'] } },
+				default: '={{$json.jobId}}',
+				required: true,
+				// eslint-disable-next-line n8n-nodes-base/node-param-description-miscased-id
+				description: 'The jobId returned by "Generate Media with AI" or "Generate from Template". Use this in a loop with a Wait node to poll until status is "success" or "complete". The response includes the generated media URLs when ready.',
+			},
+
+			// ── Generate from Template parameters ──
+			{
+				displayName: 'Template Source',
+				name: 'templateSource',
+				type: 'options',
+				displayOptions: { show: { operation: ['generateFromTemplate'] } },
+				options: [
+					{ name: 'Select From My Templates', value: 'select', description: 'Choose from your saved templates' },
+					{ name: 'Enter Template ID', value: 'manual', description: 'Paste a template ID directly (your own or a public template)' },
+				],
+				default: 'select',
+				description: 'How to specify which template to use. You can find template IDs in the Template Studio.',
+			},
+			{
+				displayName: 'Template Name or ID',
+				name: 'templateSelect',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getTemplates' },
+				displayOptions: { show: { operation: ['generateFromTemplate'], templateSource: ['select'] } },
+				default: '',
+				required: true,
+				description: 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+			},
+			{
+				displayName: 'Template ID',
+				name: 'templateId',
+				type: 'string',
+				displayOptions: { show: { operation: ['generateFromTemplate'], templateSource: ['manual'] } },
+				default: '',
+				required: true,
+				placeholder: '01cdd00c-1234-5678-abcd-ef1234567890',
+				// eslint-disable-next-line n8n-nodes-base/node-param-description-miscased-id
+				description: 'ID of the template. You can copy this from the Template Studio detail modal (click the copy icon next to the ID).',
+			},
+			{
+				displayName: 'Generation Mode',
+				name: 'generationMode',
+				type: 'options',
+				displayOptions: { show: { operation: ['generateFromTemplate'] } },
+				options: [
+					{ name: 'AI Generates Everything', value: 'ai', description: 'Provide a prompt — AI creates all texts and images automatically' },
+					{ name: 'Manual Texts + AI Images', value: 'slots-with-ai-images', description: 'You write the texts, AI generates only the images' },
+					{ name: 'Manual Texts + External Images', value: 'slots-with-external-images', description: 'You provide texts and image URLs — no AI cost for images' },
+					{ name: 'Fully Manual', value: 'manual', description: 'You provide everything — Postzee only assembles and renders the template' },
+				],
+				default: 'ai',
+				description: 'Controls how content is generated. "AI Generates Everything" is the simplest — just provide a prompt. Other modes give you more control over the content.',
+			},
+			{
+				displayName: 'Prompt',
+				name: 'templatePrompt',
+				type: 'string',
+				typeOptions: { rows: 4 },
+				displayOptions: { show: { operation: ['generateFromTemplate'], generationMode: ['ai'] } },
+				default: '',
+				required: true,
+				placeholder: '7 productivity tips for remote workers',
+				description: 'Describe the content for your carousel. The AI will generate texts that fit each template slot and create matching images. Be specific about the topic, tone, and target audience.',
+			},
+			{
+				displayName: 'Image Model',
+				name: 'templateImageModel',
+				type: 'options',
+				displayOptions: { show: { operation: ['generateFromTemplate'], generationMode: ['ai', 'slots-with-ai-images'] } },
+				options: [
+					{ name: 'GPT Image 1', value: 'gpt-image-1', description: 'High quality — OpenAI' },
+					{ name: 'GPT Image 1.5', value: 'gpt-image-1.5', description: 'State of the art — OpenAI' },
+					{ name: 'GPT Image Mini', value: 'gpt-image-1-mini', description: 'Most affordable — OpenAI' },
+					{ name: 'Ideogram V2', value: 'ideogram-v2', description: 'Great for text in images' },
+					{ name: 'Nano Banana', value: 'nano-banana', description: 'Fast and affordable — Google' },
+				],
+				default: 'nano-banana',
+				description: 'AI model for image generation. Only used if the template has dynamic image slots. If the template only has text, this is ignored and no image credits are charged.',
+			},
+			{
+				displayName: 'Content Slides',
+				name: 'templateContentSlides',
+				type: 'number',
+				displayOptions: {
+					show: {
+						operation: ['generateFromTemplate'],
+						generationMode: ['ai', 'slots-with-ai-images'],
+					},
+				},
+				default: 0,
+				description: 'How many content slides to generate. The template\'s "model slide" (marked in the editor) will be cloned this many times. Set to 0 to keep the template\'s original page count. Example: a template with 1 cover + 1 model slide + 1 CTA, with contentSlides=5, produces 7 pages total.',
+				typeOptions: { minValue: 0, maxValue: 20 },
+			},
+			{
+				displayName: 'Slots (Text Content)',
+				name: 'templateSlots',
+				type: 'fixedCollection',
+				typeOptions: { multipleValues: true },
+				displayOptions: { show: { operation: ['generateFromTemplate'], generationMode: ['slots-with-ai-images', 'slots-with-external-images', 'manual'] } },
+				default: {},
+				description: 'Fill in the dynamic text fields of the template. Each slot corresponds to a named element in the template editor (the element name you see when selecting it). You can find slot names in the Template Studio by clicking on dynamic elements.',
+				options: [
+					{
+						name: 'slot',
+						displayName: 'Slot',
+						values: [
+							{ displayName: 'Slot Name', name: 'name', type: 'string', default: '', placeholder: 'titulo', description: 'The name of the dynamic text element in the template (e.g. "titulo", "corpo", "texto"). Must match exactly.' },
+							{ displayName: 'Value', name: 'value', type: 'string', default: '', placeholder: 'Your text content here...', description: 'The text to insert into this slot. Will replace the placeholder text in the template.' },
+							{ displayName: 'Page', name: 'page', type: 'options', options: [{ name: 'Cover (First Page)', value: 'cover' }, { name: 'Content (Middle Pages)', value: 'content' }, { name: 'CTA (Last Page)', value: 'cta' }], default: 'content', description: 'Which page this slot belongs to. For templates without a model slide, use "Cover" for all slots.' },
+							{ displayName: 'Slide Index (For Content)', name: 'slideIndex', type: 'number', default: 0, description: 'For content pages only: which slide this slot belongs to (0 = first content slide, 1 = second, etc.)' },
+						],
+					},
+				],
+			},
+			{
+				displayName: 'Images (External URLs)',
+				name: 'templateImages',
+				type: 'fixedCollection',
+				typeOptions: { multipleValues: true },
+				displayOptions: { show: { operation: ['generateFromTemplate'], generationMode: ['slots-with-external-images', 'manual'] } },
+				default: {},
+				description: 'Provide image URLs to inject into the template\'s dynamic image slots. Each image is identified by its page index and slot name.',
+				options: [
+					{
+						name: 'image',
+						displayName: 'Image',
+						values: [
+							{ displayName: 'Key', name: 'key', type: 'string', default: '', placeholder: '0:background_image', description: 'Format: pageIndex:slotName — where pageIndex is the page number (0-based) and slotName is the dynamic image element name. Example: "1:hero_image" for the image named "hero_image" on page 2.' },
+							{ displayName: 'Image URL', name: 'url', type: 'string', default: '', placeholder: 'https://example.com/my-image.jpg', description: 'Public URL of the image to inject. Must be accessible by the Postzee server.' },
+						],
+					},
+				],
+			},
 		],
 	};
 
@@ -893,6 +1133,22 @@ export class Postzee implements INodeType {
 							value: '',
 						},
 					];
+				}
+			},
+
+			async getTemplates(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				try {
+					const result = await postzeeApiRequest.call(this, 'GET', '/templates');
+					const templates = Array.isArray(result) ? result : result?.results || [];
+					if (templates.length === 0) {
+						return [{ name: 'No Templates Found. Create One in Postzee Template Studio.', value: '' }];
+					}
+					return templates.map((tmpl: any) => ({
+						name: `${tmpl.name} (${tmpl.type === 'carousel' ? tmpl.totalPages + ' pages' : 'single'})`,
+						value: tmpl.id,
+					}));
+				} catch (error) {
+					return [{ name: 'Error Loading Templates', value: '' }];
 				}
 			},
 
@@ -1152,6 +1408,113 @@ export class Postzee implements INodeType {
 				if (operation === 'deletePost') {
 					const postId = this.getNodeParameter('postId', i) as string;
 					responseData = await postzeeApiRequest.call(this, 'DELETE', `/posts/${postId}`);
+				}
+
+				if (operation === 'generateFromTemplate') {
+					const templateSource = this.getNodeParameter('templateSource', i) as string;
+					const templateId = templateSource === 'select'
+						? (this.getNodeParameter('templateSelect', i) as string)
+						: (this.getNodeParameter('templateId', i) as string);
+
+					const generationMode = this.getNodeParameter('generationMode', i) as string;
+					const contentSlides = this.getNodeParameter('templateContentSlides', i, 0) as number;
+
+					const body: any = {
+						templateId,
+						mode: generationMode,
+						...(contentSlides > 0 && { contentSlides }),
+					};
+
+					// AI mode: prompt + model
+					if (generationMode === 'ai') {
+						body.prompt = this.getNodeParameter('templatePrompt', i) as string;
+						body.imageModel = this.getNodeParameter('templateImageModel', i) as string;
+					}
+
+					// Modes that use AI images
+					if (generationMode === 'slots-with-ai-images') {
+						body.imageModel = this.getNodeParameter('templateImageModel', i) as string;
+					}
+
+					// Modes that use slots
+					if (generationMode !== 'ai') {
+						const slotsParam = this.getNodeParameter('templateSlots', i, {}) as any;
+						const slotItems = slotsParam.slot || [];
+
+						const slots: any = { cover: {}, slides: [], cta: {} };
+						const slideMap: Record<number, Record<string, string>> = {};
+						let autoSlideIndex = 0;
+
+						for (const item of slotItems) {
+							if (item.page === 'cover') {
+								slots.cover[item.name] = item.value;
+							} else if (item.page === 'cta') {
+								slots.cta[item.name] = item.value;
+							} else {
+								// Use explicit slideIndex if set, otherwise auto-increment
+								const idx = typeof item.slideIndex === 'number' ? item.slideIndex : autoSlideIndex;
+								if (!slideMap[idx]) {
+									slideMap[idx] = {};
+									autoSlideIndex = idx + 1;
+								}
+								slideMap[idx][item.name] = item.value;
+							}
+						}
+
+						// Convert slideMap to array ordered by index
+						const maxIndex = Object.keys(slideMap).length > 0
+							? Math.max(...Object.keys(slideMap).map(Number))
+							: -1;
+						for (let j = 0; j <= maxIndex; j++) {
+							slots.slides.push(slideMap[j] || {});
+						}
+
+						body.slots = slots;
+					}
+
+					// Modes that use external images
+					if (generationMode === 'slots-with-external-images' || generationMode === 'manual') {
+						const imagesParam = this.getNodeParameter('templateImages', i, {}) as any;
+						const imageItems = imagesParam.image || [];
+						const images: Record<string, string> = {};
+						for (const item of imageItems) {
+							if (item.key && item.url) {
+								images[item.key] = item.url;
+							}
+						}
+						if (Object.keys(images).length > 0) {
+							body.images = images;
+						}
+					}
+
+					responseData = await postzeeApiRequest.call(this, 'POST', '/templates/generate', body);
+				}
+
+				if (operation === 'generateMedia') {
+					const model = this.getNodeParameter('mediaModel', i) as string;
+					const prompt = this.getNodeParameter('mediaPrompt', i) as string;
+					const quantity = this.getNodeParameter('mediaQuantity', i, 1) as number;
+					const aspectRatio = this.getNodeParameter('mediaAspectRatio', i, '1:1') as string;
+
+					// Extract reference images if provided
+					const refImagesData = this.getNodeParameter('mediaReferenceImages', i, {}) as {
+						images?: Array<{ url: string }>;
+					};
+					const imageUrls = (refImagesData.images || [])
+						.map((img) => img.url)
+						.filter((url) => url && url.length > 0);
+
+					const body: Record<string, unknown> = { model, prompt, quantity, aspectRatio };
+					if (imageUrls.length > 0) {
+						body.imageUrls = imageUrls;
+					}
+
+					responseData = await postzeeApiRequest.call(this, 'POST', '/generate-media', body);
+				}
+
+				if (operation === 'jobStatus') {
+					const jobId = this.getNodeParameter('jobId', i) as string;
+					responseData = await postzeeApiRequest.call(this, 'GET', `/jobs/${jobId}/status`);
 				}
 
 				const executionData = this.helpers.constructExecutionMetaData(

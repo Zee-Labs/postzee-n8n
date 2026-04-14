@@ -2,16 +2,16 @@
 	"node": "n8n-nodes-base.postzee",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
-	"categories": ["Social Media", "Scheduling"],
+	"categories": ["Social Media", "Marketing & Content", "AI"],
 	"resources": {
 		"credentialDocumentation": [
 			{
-				"url": "https://docs.postzee.app/api"
+				"url": "https://postzee.app"
 			}
 		],
 		"primaryDocumentation": [
 			{
-				"url": "https://docs.postzee.app/api"
+				"url": "https://postzee.app"
 			}
 		]
 	}

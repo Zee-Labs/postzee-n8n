@@ -18,7 +18,7 @@ export class Postzee implements INodeType {
 		icon: 'file:postzee.png',
 		group: ['output'],
 		version: 1,
-		subtitle: '={{$parameter["operation"] === "createPost" ? "Create Post" : $parameter["operation"] === "getPosts" ? "Get Posts" : $parameter["operation"] === "deletePost" ? "Delete Post" : $parameter["operation"] === "getIntegrations" ? "Get Channels" : $parameter["operation"] === "uploadFile" ? "Upload File" : $parameter["operation"] === "generateFromTemplate" ? "Generate from Template" : $parameter["operation"] === "generateMedia" ? "Generate Media" : $parameter["operation"] === "jobStatus" ? "Job Status" : "Postzee"}}',
+		subtitle: '={{$parameter["operation"] === "createPost" ? "Create Post" : $parameter["operation"] === "getPosts" ? "Get Posts" : $parameter["operation"] === "deletePost" ? "Delete Post" : $parameter["operation"] === "getIntegrations" ? "Get Channels" : $parameter["operation"] === "uploadFile" ? "Upload File" : $parameter["operation"] === "generateMedia" ? "Generate Media" : $parameter["operation"] === "jobStatus" ? "Job Status" : "Postzee"}}',
 		description: 'Consume Postzee API',
 		defaults: {
 			name: 'Postzee',
@@ -50,12 +50,14 @@ export class Postzee implements INodeType {
 						description: 'Delete a scheduled or published post by its ID',
 						action: 'Delete post',
 					},
+					/* FEATURE FLAG: Templates disabled for this release
 					{
 						name: 'Generate From Template',
 						value: 'generateFromTemplate',
 						description: 'Generate images or carousels from a Postzee template. Supports AI-generated content, manual texts, or fully manual mode. Returns a jobId to track progress.',
 						action: 'Generate from template',
 					},
+					*/
 					{
 						name: 'Generate Media with AI',
 						value: 'generateMedia',
@@ -931,6 +933,7 @@ export class Postzee implements INodeType {
 				description: 'The jobId returned by "Generate Media with AI" or "Generate from Template". Use this in a loop with a Wait node to poll until status is "success" or "complete". The response includes the generated media URLs when ready.',
 			},
 
+			/* FEATURE FLAG: Templates disabled for this release
 			// ── Generate from Template parameters ──
 			{
 				displayName: 'Template Source',
@@ -1059,6 +1062,7 @@ export class Postzee implements INodeType {
 					},
 				],
 			},
+			*/
 		],
 	};
 
@@ -1136,6 +1140,7 @@ export class Postzee implements INodeType {
 				}
 			},
 
+			/* FEATURE FLAG: Templates disabled for this release
 			async getTemplates(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 				try {
 					const result = await postzeeApiRequest.call(this, 'GET', '/templates');
@@ -1151,6 +1156,7 @@ export class Postzee implements INodeType {
 					return [{ name: 'Error Loading Templates', value: '' }];
 				}
 			},
+			*/
 
 			async getChannelsByPlatform(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 				const platform = this.getNodeParameter('platform') as string;
@@ -1410,6 +1416,7 @@ export class Postzee implements INodeType {
 					responseData = await postzeeApiRequest.call(this, 'DELETE', `/posts/${postId}`);
 				}
 
+				/* FEATURE FLAG: Templates disabled for this release
 				if (operation === 'generateFromTemplate') {
 					const templateSource = this.getNodeParameter('templateSource', i) as string;
 					const templateId = templateSource === 'select'
@@ -1489,6 +1496,7 @@ export class Postzee implements INodeType {
 
 					responseData = await postzeeApiRequest.call(this, 'POST', '/templates/generate', body);
 				}
+				*/
 
 				if (operation === 'generateMedia') {
 					const model = this.getNodeParameter('mediaModel', i) as string;

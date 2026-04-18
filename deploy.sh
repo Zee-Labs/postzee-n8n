@@ -8,8 +8,11 @@ echo "  n8n-nodes-postzee — Build & Deploy"
 echo "══════════════════════════════════════"
 echo ""
 
+# 0. Bump patch version
+OLD_VERSION=$(node -p "require('./package.json').version")
+npm version patch --no-git-tag-version > /dev/null
 VERSION=$(node -p "require('./package.json').version")
-echo "Version: $VERSION"
+echo "Version: $OLD_VERSION → $VERSION"
 echo ""
 
 # 1. Build

@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-postzee",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "Postzee integration for n8n - AI-powered social media management with image generation, carousel templates, and multi-platform publishing",
   "keywords": [
     "n8n-community-node-package",

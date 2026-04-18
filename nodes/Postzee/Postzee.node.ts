@@ -62,7 +62,7 @@ export class Postzee implements INodeType {
 						name: 'Generate Media with AI',
 						value: 'generateMedia',
 						description: 'Generate one or more AI images from a text prompt. Supports multiple models (GPT Image, Nano Banana, Ideogram). Returns a jobId to track progress.',
-						action: 'Generate media with ai',
+						action: 'Generate media with AI',
 					},
 					{
 						name: 'Get Channels',

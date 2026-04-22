@@ -18,7 +18,7 @@ export class Postzee implements INodeType {
 		icon: 'file:postzee.png',
 		group: ['output'],
 		version: 1,
-		subtitle: '={{$parameter["operation"] === "createPost" ? "Create Post" : $parameter["operation"] === "getPosts" ? "Get Posts" : $parameter["operation"] === "deletePost" ? "Delete Post" : $parameter["operation"] === "getIntegrations" ? "Get Channels" : $parameter["operation"] === "uploadFile" ? "Upload File" : $parameter["operation"] === "generateMedia" ? "Generate Media" : $parameter["operation"] === "jobStatus" ? "Job Status" : "Postzee"}}',
+		subtitle: '={{$parameter["operation"] === "createPost" ? "Create Post" : $parameter["operation"] === "getPosts" ? "Get Posts" : $parameter["operation"] === "deletePost" ? "Delete Post" : $parameter["operation"] === "getIntegrations" ? "Get Channels" : $parameter["operation"] === "uploadFile" ? "Upload File" : $parameter["operation"] === "generateMedia" ? "Generate Media" : $parameter["operation"] === "generateVideo" ? "Generate Video" : $parameter["operation"] === "generateHeygenVideo" ? "HeyGen Avatar Video" : $parameter["operation"] === "jobStatus" ? "Job Status" : "Postzee"}}',
 		description: 'Consume Postzee API',
 		defaults: {
 			name: 'Postzee',
@@ -59,10 +59,22 @@ export class Postzee implements INodeType {
 					},
 					*/
 					{
+						name: 'Generate Avatar Video (HeyGen)',
+						value: 'generateHeygenVideo',
+						description: 'Generate a video with a HeyGen avatar',
+						action: 'Generate avatar video',
+					},
+					{
 						name: 'Generate Media with AI',
 						value: 'generateMedia',
 						description: 'Generate one or more AI images from a text prompt. Supports multiple models (GPT Image, Nano Banana, Ideogram). Returns a jobId to track progress.',
 						action: 'Generate media with AI',
+					},
+					{
+						name: 'Generate Video with AI',
+						value: 'generateVideo',
+						description: 'Generate a video using AI models',
+						action: 'Generate video with AI',
 					},
 					{
 						name: 'Get Channels',
@@ -847,11 +859,18 @@ export class Postzee implements INodeType {
 				type: 'options',
 				displayOptions: { show: { operation: ['generateMedia'] } },
 				options: [
+					{ name: 'FLUX.2 [pro]', value: 'flux-2-pro', description: 'Photorealistic — Black Forest Labs (newest)' },
+					{ name: 'FLUX 1.1 [pro]', value: 'flux-1.1-pro', description: 'Fast and consistent — Black Forest Labs' },
+					{ name: 'FLUX 1.1 Ultra', value: 'flux-1.1-ultra', description: '2K resolution — Black Forest Labs' },
 					{ name: 'GPT Image 1', value: 'gpt-image-1', description: 'High quality — OpenAI' },
 					{ name: 'GPT Image 1.5', value: 'gpt-image-1.5', description: 'State of the art — OpenAI' },
 					{ name: 'GPT Image Mini', value: 'gpt-image-1-mini', description: 'Most affordable — OpenAI' },
-					{ name: 'Ideogram V2', value: 'ideogram-v2', description: 'Great for text in images' },
-					{ name: 'Nano Banana', value: 'nano-banana', description: 'Fast and affordable — Google' },
+					{ name: 'Ideogram V2', value: 'ideogram-v2', description: 'Text in images — legacy' },
+					{ name: 'Ideogram V3', value: 'ideogram-v3', description: 'Perfect text rendering — 3 quality tiers' },
+					{ name: 'Nano Banana', value: 'nano-banana', description: 'Basic — Google (cheapest)' },
+					{ name: 'Nano Banana 2', value: 'nano-banana-2', description: 'Best value — Google Gemini 3.1 Flash' },
+					{ name: 'Nano Banana Pro', value: 'nano-banana-pro', description: 'Premium quality — Google Gemini 3 Pro' },
+					{ name: 'Recraft V3', value: 'recraft-v3', description: '#1 benchmark — vector art, logos, 70+ styles' },
 				],
 				default: 'nano-banana',
 				required: true,
@@ -885,7 +904,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['generateMedia'],
-						mediaModel: ['gpt-image-1', 'gpt-image-1.5', 'gpt-image-1-mini', 'nano-banana'],
+						mediaModel: ['gpt-image-1', 'gpt-image-1.5', 'gpt-image-1-mini', 'nano-banana', 'nano-banana-2', 'nano-banana-pro', 'ideogram-v3', 'flux-2-pro', 'flux-1.1-ultra'],
 					},
 				},
 				default: {},
@@ -916,9 +935,357 @@ export class Postzee implements INodeType {
 					{ name: '1:1 Square', value: '1:1', description: 'Instagram feed, profile pictures' },
 					{ name: '9:16 Portrait', value: '9:16', description: 'Stories, Reels, TikTok' },
 					{ name: '16:9 Landscape', value: '16:9', description: 'YouTube, LinkedIn, X/Twitter' },
+					{ name: '4:3 (Landscape)', value: '4:3' },
+					{ name: '3:4 (Portrait)', value: '3:4' },
+					{ name: '4:5 (Portrait)', value: '4:5' },
+					{ name: '5:4 (Landscape)', value: '5:4' },
+					{ name: '21:9 (Ultra-wide)', value: '21:9' },
+					{ name: '3:2 (Landscape)', value: '3:2' },
+					{ name: '2:3 (Portrait)', value: '2:3' },
+					{ name: '9:21 (Ultra-tall)', value: '9:21' },
 				],
 				default: '1:1',
 				description: 'Aspect ratio of the generated image. Choose based on the platform where you will publish.',
+			},
+
+			// ── Model-specific parameters ──
+			{
+				displayName: 'Rendering Speed',
+				name: 'mediaRenderingSpeed',
+				type: 'options',
+				displayOptions: {
+					show: {
+						operation: ['generateMedia'],
+						mediaModel: ['ideogram-v3'],
+					},
+				},
+				options: [
+					{ name: 'Turbo (fastest, 60 credits)', value: 'TURBO' },
+					{ name: 'Balanced (120 credits)', value: 'BALANCED' },
+					{ name: 'Quality (best, 180 credits)', value: 'QUALITY' },
+				],
+				default: 'TURBO',
+				description: 'Speed/quality tradeoff. Higher quality costs more credits.',
+			},
+			{
+				displayName: 'Style',
+				name: 'mediaIdeogramStyle',
+				type: 'options',
+				displayOptions: {
+					show: {
+						operation: ['generateMedia'],
+						mediaModel: ['ideogram-v3'],
+					},
+				},
+				options: [
+					{ name: 'Auto', value: 'AUTO' },
+					{ name: 'General', value: 'GENERAL' },
+					{ name: 'Realistic', value: 'REALISTIC' },
+					{ name: 'Design', value: 'DESIGN' },
+					{ name: 'Render 3D', value: 'RENDER_3D' },
+					{ name: 'Anime', value: 'ANIME' },
+				],
+				default: 'AUTO',
+				description: 'Visual style preset for Ideogram V3',
+			},
+			{
+				displayName: 'Negative Prompt',
+				name: 'mediaNegativePrompt',
+				type: 'string',
+				typeOptions: { rows: 2 },
+				displayOptions: {
+					show: {
+						operation: ['generateMedia'],
+						mediaModel: ['ideogram-v3'],
+					},
+				},
+				default: '',
+				placeholder: 'blurry, low quality, text artifacts',
+				description: 'What to avoid in the generated image (Ideogram V3 only)',
+			},
+			{
+				displayName: 'Expand Prompt',
+				name: 'mediaExpandPrompt',
+				type: 'boolean',
+				displayOptions: {
+					show: {
+						operation: ['generateMedia'],
+						mediaModel: ['ideogram-v3'],
+					},
+				},
+				default: true,
+				description: 'Whether to let the AI expand and improve your prompt automatically',
+			},
+			{
+				displayName: 'Style',
+				name: 'mediaRecraftStyle',
+				type: 'options',
+				displayOptions: {
+					show: {
+						operation: ['generateMedia'],
+						mediaModel: ['recraft-v3'],
+					},
+				},
+				options: [
+					{ name: 'Realistic Image', value: 'realistic_image' },
+					{ name: 'Digital Illustration', value: 'digital_illustration' },
+					{ name: 'Vector Illustration (2x cost)', value: 'vector_illustration' },
+					{ name: 'Icon', value: 'icon' },
+				],
+				default: 'realistic_image',
+				description: 'Recraft V3 visual style. Vector styles cost 2x credits.',
+			},
+			{
+				displayName: 'Enhance Prompt',
+				name: 'mediaEnhancePrompt',
+				type: 'boolean',
+				displayOptions: {
+					show: {
+						operation: ['generateMedia'],
+						mediaModel: ['flux-1.1-pro', 'flux-1.1-ultra'],
+					},
+				},
+				default: false,
+				description: 'Whether to let FLUX enhance the prompt for better results',
+			},
+			{
+				displayName: 'Raw Mode',
+				name: 'mediaRawMode',
+				type: 'boolean',
+				displayOptions: {
+					show: {
+						operation: ['generateMedia'],
+						mediaModel: ['flux-1.1-ultra'],
+					},
+				},
+				default: false,
+				description: 'Whether to generate in raw mode (less processed, more natural). FLUX 1.1 Ultra only.',
+			},
+
+			// ── Generate Video with AI parameters ──
+			{
+				displayName: 'Model',
+				name: 'videoModel',
+				type: 'options',
+				required: true,
+				default: 'veo3.1',
+				options: [
+					// Google
+					{ name: 'Veo 3.1', value: 'veo3.1' },
+					{ name: 'Veo 3.1 Fast', value: 'veo3.1/fast' },
+					{ name: 'Veo 3.1 (Image-to-Video)', value: 'veo3.1/image-to-video' },
+					{ name: 'Veo 3.1 Fast (Image-to-Video)', value: 'veo3.1/fast/image-to-video' },
+					// OpenAI
+					{ name: 'Sora 2', value: 'sora-2-t2v' },
+					{ name: 'Sora 2 (Image-to-Video)', value: 'sora-2-i2v' },
+					{ name: 'Sora 2 Pro', value: 'sora-2-t2v-pro' },
+					{ name: 'Sora 2 Pro (Image-to-Video)', value: 'sora-2-i2v-pro' },
+					// Kuaishou
+					{ name: 'Kling 3.0', value: 'kling-3.0-pro' },
+					{ name: 'Kling 2.6 Pro', value: 'kling-2.6-pro' },
+					{ name: 'Kling 2.5 Turbo', value: 'kling-2.5-turbo-pro' },
+					{ name: 'Kling O3', value: 'kling-o3-standard' },
+					{ name: 'Kling 2.1 Master', value: 'kling-2.1-master' },
+					// Luma
+					{ name: 'Luma Flash', value: 'luma-ray-2-flash' },
+					{ name: 'Luma Ray 2', value: 'luma-ray-2' },
+					// ByteDance
+					{ name: 'Seedance 2.0', value: 'seedance-2.0' },
+					{ name: 'Seedance Pro', value: 'seedance-1.0-pro' },
+					{ name: 'Seedance Lite', value: 'seedance-1.0-lite' },
+					// Others
+					{ name: 'Vidu Q1', value: 'vidu-q1' },
+					{ name: 'PixVerse', value: 'pixverse-v4.5' },
+					{ name: 'Wan 2.5', value: 'wan-2.5' },
+					{ name: 'Wan 2.1 Pro', value: 'wan-2.1-pro' },
+					{ name: 'Wan 2.1', value: 'wan-2.1' },
+					{ name: 'Wan Keyframe (First-Last Frame)', value: 'wan-flf2v' },
+					{ name: 'MiniMax', value: 'minimax-video-01' },
+					{ name: 'MiniMax Live', value: 'minimax-video-01-live' },
+					{ name: 'Hunyuan', value: 'hunyuan-video' },
+				],
+				displayOptions: { show: { operation: ['generateVideo'] } },
+			},
+			{
+				displayName: 'Prompt',
+				name: 'videoPrompt',
+				type: 'string',
+				typeOptions: { rows: 4 },
+				required: true,
+				default: '',
+				description: 'Describe the video you want to generate',
+				displayOptions: { show: { operation: ['generateVideo'] } },
+			},
+			{
+				displayName: 'Duration (seconds)',
+				name: 'videoDuration',
+				type: 'number',
+				default: 5,
+				typeOptions: { minValue: 2, maxValue: 25 },
+				description: 'Duration of the video in seconds',
+				displayOptions: { show: { operation: ['generateVideo'] } },
+			},
+			{
+				displayName: 'Aspect Ratio',
+				name: 'videoAspectRatio',
+				type: 'options',
+				default: '16:9',
+				options: [
+					{ name: '16:9 (Landscape)', value: '16:9' },
+					{ name: '9:16 (Portrait)', value: '9:16' },
+					{ name: '1:1 (Square)', value: '1:1' },
+					{ name: '4:3', value: '4:3' },
+					{ name: '3:4', value: '3:4' },
+					{ name: '4:5 (Portrait)', value: '4:5' },
+					{ name: '5:4 (Landscape)', value: '5:4' },
+					{ name: '3:2 (Landscape)', value: '3:2' },
+					{ name: '2:3 (Portrait)', value: '2:3' },
+					{ name: '21:9 (Ultra-wide)', value: '21:9' },
+					{ name: '9:21 (Ultra-tall)', value: '9:21' },
+				],
+				displayOptions: { show: { operation: ['generateVideo'] } },
+			},
+			{
+				displayName: 'Resolution',
+				name: 'videoResolution',
+				type: 'options',
+				default: '720p',
+				options: [
+					{ name: '360p', value: '360p' },
+					{ name: '480p', value: '480p' },
+					{ name: '540p', value: '540p' },
+					{ name: '720p (HD)', value: '720p' },
+					{ name: '1080p (Full HD)', value: '1080p' },
+					{ name: '4K', value: '4k' },
+				],
+				displayOptions: { show: { operation: ['generateVideo'], videoModel: ['veo3.1', 'veo3.1/fast', 'veo3.1/image-to-video', 'veo3.1/fast/image-to-video', 'luma-ray-2-flash', 'luma-ray-2', 'seedance-2.0', 'pixverse-v4.5', 'wan-2.5', 'wan-2.1', 'hunyuan-video'] } },
+			},
+			{
+				displayName: 'Generate Audio',
+				name: 'videoGenerateAudio',
+				type: 'boolean',
+				default: false,
+				description: 'Generate audio with the video (costs extra for some models)',
+				displayOptions: { show: { operation: ['generateVideo'], videoModel: ['veo3.1', 'veo3.1/fast', 'veo3.1/image-to-video', 'veo3.1/fast/image-to-video', 'kling-3.0-pro', 'kling-2.6-pro', 'kling-2.5-turbo-pro', 'kling-o3-standard', 'seedance-2.0', 'minimax-video-01', 'minimax-video-01-live', 'pixverse-v4.5'] } },
+			},
+			{
+				displayName: 'Negative Prompt',
+				name: 'videoNegativePrompt',
+				type: 'string',
+				default: '',
+				description: 'What should NOT appear in the video',
+				displayOptions: { show: { operation: ['generateVideo'], videoModel: ['veo3.1', 'veo3.1/fast', 'veo3.1/image-to-video', 'veo3.1/fast/image-to-video', 'kling-3.0-pro', 'kling-2.6-pro', 'kling-2.5-turbo-pro', 'kling-o3-standard', 'kling-2.1-master', 'pixverse-v4.5', 'seedance-2.0', 'wan-2.5', 'wan-2.1'] } },
+			},
+			{
+				displayName: 'Image URL',
+				name: 'videoImageUrl',
+				type: 'string',
+				default: '',
+				description: 'URL of the source image for image-to-video generation. If the selected model does not support I2V, this field is ignored.',
+				displayOptions: { show: { operation: ['generateVideo'] } },
+			},
+
+			// ── Generate Avatar Video (HeyGen) parameters ──
+			{
+				displayName: 'Script',
+				name: 'heygenScript',
+				type: 'string',
+				typeOptions: { rows: 4 },
+				required: true,
+				default: '',
+				description: 'Text for the avatar to speak',
+				displayOptions: { show: { operation: ['generateHeygenVideo'] } },
+			},
+			{
+				displayName: 'Avatar Type',
+				name: 'heygenAvatarType',
+				type: 'options',
+				required: true,
+				default: 'avatar',
+				options: [
+					{ name: 'Avatar', value: 'avatar' },
+					{ name: 'Talking Photo', value: 'talking_photo' },
+				],
+				description: 'Type of HeyGen avatar to use',
+				displayOptions: { show: { operation: ['generateHeygenVideo'] } },
+			},
+			{
+				displayName: 'Avatar ID',
+				name: 'heygenAvatarId',
+				type: 'string',
+				required: true,
+				default: '',
+				description: 'HeyGen Avatar ID (copy from Postzee settings)',
+				placeholder: 'e.g. av_abc123...',
+				displayOptions: { show: { operation: ['generateHeygenVideo'] } },
+			},
+			{
+				displayName: 'Voice ID',
+				name: 'heygenVoiceId',
+				type: 'string',
+				required: true,
+				default: '',
+				description: 'HeyGen Voice ID (copy from Postzee settings)',
+				placeholder: 'e.g. vo_xyz789...',
+				displayOptions: { show: { operation: ['generateHeygenVideo'] } },
+			},
+			{
+				displayName: 'Speed',
+				name: 'heygenSpeed',
+				type: 'number',
+				default: 1.0,
+				description: 'Speech speed (0.5 to 1.5)',
+				typeOptions: { minValue: 0.5, maxValue: 1.5 },
+				displayOptions: { show: { operation: ['generateHeygenVideo'] } },
+			},
+			{
+				displayName: 'Pitch',
+				name: 'heygenPitch',
+				type: 'number',
+				default: 0,
+				description: 'Voice pitch adjustment (-50 to 50)',
+				displayOptions: { show: { operation: ['generateHeygenVideo'] } },
+			},
+			{
+				displayName: 'Emotion',
+				name: 'heygenEmotion',
+				type: 'options',
+				default: 'neutral',
+				options: [
+					{ name: 'Neutral', value: 'neutral' },
+					{ name: 'Happy', value: 'happy' },
+					{ name: 'Serious', value: 'serious' },
+					{ name: 'Friendly', value: 'friendly' },
+				],
+				displayOptions: { show: { operation: ['generateHeygenVideo'] } },
+			},
+			{
+				displayName: 'Background',
+				name: 'heygenBackground',
+				type: 'string',
+				default: '',
+				description: 'Background image or video URL',
+				displayOptions: { show: { operation: ['generateHeygenVideo'] } },
+			},
+			{
+				displayName: 'Aspect Ratio',
+				name: 'heygenAspectRatio',
+				type: 'options',
+				default: '16:9',
+				options: [
+					{ name: '16:9 (Landscape)', value: '16:9' },
+					{ name: '9:16 (Portrait)', value: '9:16' },
+				],
+				description: 'Video aspect ratio. Use 9:16 for TikTok, Reels and Shorts',
+				displayOptions: { show: { operation: ['generateHeygenVideo'] } },
+			},
+			{
+				displayName: 'Enable Captions',
+				name: 'heygenCaptions',
+				type: 'boolean',
+				default: false,
+				description: 'Add auto-generated captions to the video',
+				displayOptions: { show: { operation: ['generateHeygenVideo'] } },
 			},
 
 			// ── Job Status parameters ──
@@ -999,11 +1366,18 @@ export class Postzee implements INodeType {
 				type: 'options',
 				displayOptions: { show: { operation: ['generateFromTemplate'], generationMode: ['ai', 'slots-with-ai-images'] } },
 				options: [
+					{ name: 'FLUX.2 [pro]', value: 'flux-2-pro', description: 'Photorealistic — Black Forest Labs (newest)' },
+					{ name: 'FLUX 1.1 [pro]', value: 'flux-1.1-pro', description: 'Fast and consistent — Black Forest Labs' },
+					{ name: 'FLUX 1.1 Ultra', value: 'flux-1.1-ultra', description: '2K resolution — Black Forest Labs' },
 					{ name: 'GPT Image 1', value: 'gpt-image-1', description: 'High quality — OpenAI' },
 					{ name: 'GPT Image 1.5', value: 'gpt-image-1.5', description: 'State of the art — OpenAI' },
 					{ name: 'GPT Image Mini', value: 'gpt-image-1-mini', description: 'Most affordable — OpenAI' },
-					{ name: 'Ideogram V2', value: 'ideogram-v2', description: 'Great for text in images' },
-					{ name: 'Nano Banana', value: 'nano-banana', description: 'Fast and affordable — Google' },
+					{ name: 'Ideogram V2', value: 'ideogram-v2', description: 'Text in images — legacy' },
+					{ name: 'Ideogram V3', value: 'ideogram-v3', description: 'Perfect text rendering — 3 quality tiers' },
+					{ name: 'Nano Banana', value: 'nano-banana', description: 'Basic — Google (cheapest)' },
+					{ name: 'Nano Banana 2', value: 'nano-banana-2', description: 'Best value — Google Gemini 3.1 Flash' },
+					{ name: 'Nano Banana Pro', value: 'nano-banana-pro', description: 'Premium quality — Google Gemini 3 Pro' },
+					{ name: 'Recraft V3', value: 'recraft-v3', description: '#1 benchmark — vector art, logos, 70+ styles' },
 				],
 				default: 'nano-banana',
 				description: 'AI model for image generation. Only used if the template has dynamic image slots. If the template only has text, this is ignored and no image credits are charged.',
@@ -1207,6 +1581,7 @@ export class Postzee implements INodeType {
 
 		for (let i = 0; i < length; i++) {
 			try {
+				responseData = undefined;
 				const operation = this.getNodeParameter('operation', i);
 
 				if (operation === 'createPost') {
@@ -1512,12 +1887,76 @@ export class Postzee implements INodeType {
 						.map((img) => img.url)
 						.filter((url) => url && url.length > 0);
 
+					// Collect model-specific parameters
+					const modelParams: Record<string, unknown> = {};
+
+					if (model === 'ideogram-v3') {
+						modelParams.rendering_speed = this.getNodeParameter('mediaRenderingSpeed', i, 'TURBO') as string;
+						const style = this.getNodeParameter('mediaIdeogramStyle', i, 'AUTO') as string;
+						if (style !== 'AUTO') modelParams.style = style;
+						const negPrompt = this.getNodeParameter('mediaNegativePrompt', i, '') as string;
+						if (negPrompt) modelParams.negative_prompt = negPrompt;
+						modelParams.expand_prompt = this.getNodeParameter('mediaExpandPrompt', i, true) as boolean;
+					}
+
+					if (model === 'recraft-v3') {
+						modelParams.style = this.getNodeParameter('mediaRecraftStyle', i, 'realistic_image') as string;
+					}
+
+					if (model === 'flux-1.1-pro' || model === 'flux-1.1-ultra') {
+						const enhance = this.getNodeParameter('mediaEnhancePrompt', i, false) as boolean;
+						if (enhance) modelParams.enhance_prompt = true;
+					}
+
+					if (model === 'flux-1.1-ultra') {
+						const raw = this.getNodeParameter('mediaRawMode', i, false) as boolean;
+						if (raw) modelParams.raw = true;
+					}
+
 					const body: Record<string, unknown> = { model, prompt, quantity, aspectRatio };
 					if (imageUrls.length > 0) {
 						body.imageUrls = imageUrls;
 					}
+					if (Object.keys(modelParams).length > 0) {
+						body.modelParams = modelParams;
+					}
 
 					responseData = await postzeeApiRequest.call(this, 'POST', '/generate-media', body);
+				}
+
+				if (operation === 'generateVideo') {
+					const model = this.getNodeParameter('videoModel', i) as string;
+					const prompt = this.getNodeParameter('videoPrompt', i) as string;
+					const duration = this.getNodeParameter('videoDuration', i, 5) as number;
+					const aspectRatio = this.getNodeParameter('videoAspectRatio', i, '16:9') as string;
+
+					const body: Record<string, unknown> = { model, prompt, duration, aspectRatio };
+
+					// Conditional params
+					try { const resolution = this.getNodeParameter('videoResolution', i) as string; if (resolution) body.resolution = resolution; } catch {}
+					try { const audio = this.getNodeParameter('videoGenerateAudio', i) as boolean; if (audio) body.generateAudio = true; } catch {}
+					try { const neg = this.getNodeParameter('videoNegativePrompt', i, '') as string; if (neg) body.negativePrompt = neg; } catch {}
+					try { const imgUrl = this.getNodeParameter('videoImageUrl', i, '') as string; if (imgUrl) body.imageUrl = imgUrl; } catch {}
+
+					responseData = await postzeeApiRequest.call(this, 'POST', '/generate-video-ai', body);
+				}
+
+				if (operation === 'generateHeygenVideo') {
+					const body: Record<string, unknown> = {
+						script: this.getNodeParameter('heygenScript', i) as string,
+						avatarId: this.getNodeParameter('heygenAvatarId', i) as string,
+						voiceId: this.getNodeParameter('heygenVoiceId', i) as string,
+						avatarType: this.getNodeParameter('heygenAvatarType', i, 'avatar') as string,
+					};
+
+					try { const speed = this.getNodeParameter('heygenSpeed', i, 1.0) as number; if (speed !== 1.0) body.voiceSpeed = speed; } catch {}
+					try { const pitch = this.getNodeParameter('heygenPitch', i, 0) as number; if (pitch !== 0) body.voicePitch = pitch; } catch {}
+					try { const emotion = this.getNodeParameter('heygenEmotion', i, 'neutral') as string; if (emotion !== 'neutral') body.voiceEmotion = emotion; } catch {}
+					try { const bg = this.getNodeParameter('heygenBackground', i, '') as string; if (bg) body.background = bg; } catch {}
+					try { const ar = this.getNodeParameter('heygenAspectRatio', i, '16:9') as string; if (ar !== '16:9') body.aspectRatio = ar; } catch {}
+					try { const captions = this.getNodeParameter('heygenCaptions', i, false) as boolean; if (captions) body.captions = true; } catch {}
+
+					responseData = await postzeeApiRequest.call(this, 'POST', '/generate-heygen-video', body);
 				}
 
 				if (operation === 'jobStatus') {

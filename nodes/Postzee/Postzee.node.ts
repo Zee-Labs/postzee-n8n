@@ -18,7 +18,7 @@ export class Postzee implements INodeType {
 		icon: 'file:postzee.png',
 		group: ['output'],
 		version: 1,
-		subtitle: '={{$parameter["operation"] === "createPost" ? "Create Post" : $parameter["operation"] === "getPosts" ? "Get Posts" : $parameter["operation"] === "deletePost" ? "Delete Post" : $parameter["operation"] === "getIntegrations" ? "Get Channels" : $parameter["operation"] === "uploadFile" ? "Upload File" : $parameter["operation"] === "generateMedia" ? "Generate Media" : $parameter["operation"] === "generateVideo" ? "Generate Video" : $parameter["operation"] === "generateHeygenVideo" ? "HeyGen Avatar Video" : $parameter["operation"] === "jobStatus" ? "Job Status" : "Postzee"}}',
+		subtitle: '={{$parameter["operation"] === "createPost" ? "Create Post" : $parameter["operation"] === "getPosts" ? "Get Posts" : $parameter["operation"] === "deletePost" ? "Delete Post" : $parameter["operation"] === "getIntegrations" ? "Get Channels" : $parameter["operation"] === "uploadFile" ? "Upload File" : $parameter["operation"] === "generateMedia" ? "Generate Image" : $parameter["operation"] === "generateVideo" ? "Generate Video" : $parameter["operation"] === "generateHeygenVideo" ? "HeyGen Avatar Video" : $parameter["operation"] === "jobStatus" ? "Job Status" : "Postzee"}}',
 		description: 'Consume Postzee API',
 		defaults: {
 			name: 'Postzee',
@@ -65,10 +65,10 @@ export class Postzee implements INodeType {
 						action: 'Generate avatar video',
 					},
 					{
-						name: 'Generate Media with AI',
+						name: 'Generate Image with AI',
 						value: 'generateMedia',
 						description: 'Generate one or more AI images from a text prompt. Supports multiple models (GPT Image, Nano Banana, Ideogram). Returns a jobId to track progress.',
-						action: 'Generate media with AI',
+						action: 'Generate image with AI',
 					},
 					{
 						name: 'Generate Video with AI',
@@ -91,7 +91,7 @@ export class Postzee implements INodeType {
 					{
 						name: 'Job Status',
 						value: 'jobStatus',
-						description: 'Check the status of an AI generation job. Use this in a loop with a Wait node after "Generate Media" or "Generate from Template" to poll until the media is ready.',
+						description: 'Check the status of an AI generation job. Use this in a loop with a Wait node after "Generate Image", "Generate Video" or "Generate from Template" to poll until the media is ready.',
 						action: 'Job status',
 					},
 					{
@@ -852,7 +852,7 @@ export class Postzee implements INodeType {
 				description: 'ID of the post to delete',
 			},
 
-			// ── Generate Media with AI parameters ──
+			// ── Generate Image with AI parameters ──
 			{
 				displayName: 'Model',
 				name: 'mediaModel',
@@ -1116,7 +1116,7 @@ export class Postzee implements INodeType {
 				type: 'number',
 				default: 5,
 				typeOptions: { minValue: 2, maxValue: 25 },
-				description: 'Duration of the video in seconds',
+				description: 'Duration in seconds. Ranges vary by model: Sora 2 (10-15), Veo 3.1 (4-8), Kling 3.0/O3 (3-15), Kling 2.6/2.5/2.1 (5-10), Luma (5 or 9), Seedance 2.0 (4-15), Seedance Lite/Pro (2-12), PixVerse (5 or 8), Wan 2.1 Pro (5-15). Values outside the model range will be adjusted automatically.',
 				displayOptions: { show: { operation: ['generateVideo'] } },
 			},
 			{
@@ -1137,6 +1137,7 @@ export class Postzee implements INodeType {
 					{ name: '9:16 (Portrait)', value: '9:16' },
 					{ name: '9:21 (Ultra-Tall)', value: '9:21' },
 				],
+				description: 'Video aspect ratio. Most models support 16:9, 9:16, 1:1. Some also support 4:3, 3:4, 21:9. If the selected ratio is not supported by the model, the API will use the closest available.',
 				displayOptions: { show: { operation: ['generateVideo'] } },
 			},
 			{
@@ -1291,7 +1292,7 @@ export class Postzee implements INodeType {
 				default: '={{$json.jobId}}',
 				required: true,
 				// eslint-disable-next-line n8n-nodes-base/node-param-description-miscased-id
-				description: 'The jobId returned by "Generate Media with AI" or "Generate from Template". Use this in a loop with a Wait node to poll until status is "success" or "complete". The response includes the generated media URLs when ready.',
+				description: 'The jobId returned by "Generate Image with AI" or "Generate from Template". Use this in a loop with a Wait node to poll until status is "success" or "complete". The response includes the generated media URLs when ready.',
 			},
 
 			/* FEATURE FLAG: Templates disabled for this release

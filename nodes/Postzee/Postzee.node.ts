@@ -871,6 +871,9 @@ export class Postzee implements INodeType {
 					{ name: 'Nano Banana 2', value: 'nano-banana-2', description: 'Best value — Google Gemini 3.1 Flash' },
 					{ name: 'Nano Banana Pro', value: 'nano-banana-pro', description: 'Premium quality — Google Gemini 3 Pro' },
 					{ name: 'Recraft V3', value: 'recraft-v3', description: '#1 benchmark — vector art, logos, 70+ styles' },
+					{ name: 'Recraft V4', value: 'recraft-v4', description: 'Next-gen — superior composition, image or vector' },
+					{ name: 'Recraft V4 Pro', value: 'recraft-v4-pro', description: 'Premium — auto-style, production-ready for brands' },
+					{ name: 'GPT Image 2', value: 'gpt-image-2', description: 'Next-gen OpenAI — perfect text, 4K, reasoning' },
 				],
 				default: 'nano-banana',
 				required: true,
@@ -904,7 +907,7 @@ export class Postzee implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['generateMedia'],
-						mediaModel: ['gpt-image-1', 'gpt-image-1.5', 'gpt-image-1-mini', 'nano-banana', 'nano-banana-2', 'nano-banana-pro', 'ideogram-v3', 'flux-2-pro', 'flux-1.1-ultra'],
+						mediaModel: ['gpt-image-1', 'gpt-image-1.5', 'gpt-image-1-mini', 'gpt-image-2', 'nano-banana', 'nano-banana-2', 'nano-banana-pro', 'ideogram-v3', 'flux-2-pro', 'flux-1.1-ultra', 'recraft-v3'],
 					},
 				},
 				default: {},
@@ -1036,6 +1039,49 @@ export class Postzee implements INodeType {
 				description: 'Recraft V3 visual style. Vector styles cost 2x credits.',
 			},
 			{
+				displayName: 'Output Format',
+				name: 'mediaRecraftV4OutputFormat',
+				type: 'options',
+				displayOptions: {
+					show: {
+						operation: ['generateMedia'],
+						mediaModel: ['recraft-v4', 'recraft-v4-pro'],
+					},
+				},
+				options: [
+					{ name: 'Image (Raster)', value: 'image' },
+					{ name: 'Vector SVG (2x Cost)', value: 'vector' },
+				],
+				default: 'image',
+				description: 'Output format. Vector produces SVG files and costs 2x credits.',
+			},
+			{
+				displayName: 'Style',
+				name: 'mediaRecraftV4Style',
+				type: 'options',
+				displayOptions: {
+					show: {
+						operation: ['generateMedia'],
+						mediaModel: ['recraft-v4'],
+					},
+				},
+				options: [
+					{ name: 'Realistic Image', value: 'realistic_image' },
+					{ name: 'Digital Illustration', value: 'digital_illustration' },
+					{ name: 'Cartoon (Vector)', value: 'vector_illustration/cartoon' },
+					{ name: 'Doodle Line Art (Vector)', value: 'vector_illustration/doodle_line_art' },
+					{ name: 'Engraving (Vector)', value: 'vector_illustration/engraving' },
+					{ name: 'Flat (Vector)', value: 'vector_illustration/flat_2' },
+					{ name: 'Kawaii (Vector)', value: 'vector_illustration/kawaii' },
+					{ name: 'Line Art (Vector)', value: 'vector_illustration/line_art' },
+					{ name: 'Line Circuit (Vector)', value: 'vector_illustration/line_circuit' },
+					{ name: 'Linocut (Vector)', value: 'vector_illustration/linocut' },
+					{ name: 'Seamless (Vector)', value: 'vector_illustration/seamless' },
+				],
+				default: 'realistic_image',
+				description: 'Recraft V4 visual style. V4 Pro auto-selects style (no manual choice).',
+			},
+			{
 				displayName: 'Enhance Prompt',
 				name: 'mediaEnhancePrompt',
 				type: 'boolean',
@@ -1047,6 +1093,24 @@ export class Postzee implements INodeType {
 				},
 				default: false,
 				description: 'Whether to let FLUX enhance the prompt for better results',
+			},
+			{
+				displayName: 'Quality',
+				name: 'mediaGptImage2Quality',
+				type: 'options',
+				displayOptions: {
+					show: {
+						operation: ['generateMedia'],
+						mediaModel: ['gpt-image-2'],
+					},
+				},
+				options: [
+					{ name: 'Low (fastest, cheapest)', value: 'low' },
+					{ name: 'Medium (balanced)', value: 'medium' },
+					{ name: 'High (best quality)', value: 'high' },
+				],
+				default: 'high',
+				description: 'Image quality level. Higher quality costs more credits but produces better results.',
 			},
 			{
 				displayName: 'Raw Mode',
@@ -1367,12 +1431,15 @@ export class Postzee implements INodeType {
 					{ name: 'GPT Image 1', value: 'gpt-image-1', description: 'High quality — OpenAI' },
 					{ name: 'GPT Image 1.5', value: 'gpt-image-1.5', description: 'State of the art — OpenAI' },
 					{ name: 'GPT Image Mini', value: 'gpt-image-1-mini', description: 'Most affordable — OpenAI' },
+					{ name: 'GPT Image 2', value: 'gpt-image-2', description: 'Next-gen OpenAI — perfect text, 4K, reasoning' },
 					{ name: 'Ideogram V2', value: 'ideogram-v2', description: 'Text in images — legacy' },
 					{ name: 'Ideogram V3', value: 'ideogram-v3', description: 'Perfect text rendering — 3 quality tiers' },
 					{ name: 'Nano Banana', value: 'nano-banana', description: 'Basic — Google (cheapest)' },
 					{ name: 'Nano Banana 2', value: 'nano-banana-2', description: 'Best value — Google Gemini 3.1 Flash' },
 					{ name: 'Nano Banana Pro', value: 'nano-banana-pro', description: 'Premium quality — Google Gemini 3 Pro' },
 					{ name: 'Recraft V3', value: 'recraft-v3', description: '#1 benchmark — vector art, logos, 70+ styles' },
+					{ name: 'Recraft V4', value: 'recraft-v4', description: 'Next-gen — superior composition, image or vector' },
+					{ name: 'Recraft V4 Pro', value: 'recraft-v4-pro', description: 'Premium — auto-style, production-ready for brands' },
 				],
 				default: 'nano-banana',
 				description: 'AI model for image generation. Only used if the template has dynamic image slots. If the template only has text, this is ignored and no image credits are charged.',
@@ -1475,10 +1542,10 @@ export class Postzee implements INodeType {
 
 			async getChannels(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 				try {
-					const integrations = await postzeeApiRequest.call(this, 'GET', '/integrations');
+					const channels = await postzeeApiRequest.call(this, 'GET', '/channels');
 
 					// If array is empty or undefined
-					if (!integrations || integrations.length === 0) {
+					if (!channels || channels.length === 0) {
 						return [
 							{
 								name: 'No Channels Connected. Please Connect a Channel in Postzee Dashboard First.',
@@ -1487,15 +1554,14 @@ export class Postzee implements INodeType {
 						];
 					}
 
-					// Map integrations to options with customer info
-					return integrations.map((integration: any) => {
-						const customerInfo = integration.customer
-							? ` (${integration.customer.name})`
+					return channels.map((channel: any) => {
+						const customerInfo = channel.customer
+							? ` (${channel.customer.name})`
 							: '';
 
 						return {
-							name: `${integration.identifier} - ${integration.name}${customerInfo}`,
-							value: integration.id,
+							name: `${channel.platform} - ${channel.name}${customerInfo}`,
+							value: channel.id,
 						};
 					});
 				} catch (error) {
@@ -1535,11 +1601,11 @@ export class Postzee implements INodeType {
 				}
 
 				try {
-					const integrations = await postzeeApiRequest.call(this, 'GET', '/integrations');
+					const channels = await postzeeApiRequest.call(this, 'GET', '/channels');
 
 					// Filter channels by selected platform
-					const platformChannels = integrations.filter((int: any) => {
-						return int.identifier === platform;
+					const platformChannels = channels.filter((ch: any) => {
+						return ch.platform === platform;
 					});
 
 					// If no channels found for this platform, return empty array
@@ -1548,15 +1614,14 @@ export class Postzee implements INodeType {
 						return [];
 					}
 
-					// Return filtered channels
-					return platformChannels.map((integration: any) => {
-						const customerInfo = integration.customer
-							? ` (${integration.customer.name})`
+					return platformChannels.map((channel: any) => {
+						const customerInfo = channel.customer
+							? ` (${channel.customer.name})`
 							: '';
 
 						return {
-							name: `${integration.identifier} - ${integration.name}${customerInfo}`,
-							value: integration.id,
+							name: `${channel.platform} - ${channel.name}${customerInfo}`,
+							value: channel.id,
 						};
 					});
 				} catch (error) {
@@ -1728,7 +1793,7 @@ export class Postzee implements INodeType {
 						date,
 						tags,
 						posts: [{
-							integration: {
+							channel: {
 								id: channelId,
 							},
 							value,
@@ -1778,7 +1843,7 @@ export class Postzee implements INodeType {
 				}
 
 				if (operation === 'getIntegrations') {
-					responseData = await postzeeApiRequest.call(this, 'GET', '/integrations');
+					responseData = await postzeeApiRequest.call(this, 'GET', '/channels');
 				}
 
 				if (operation === 'deletePost') {
@@ -1896,6 +1961,17 @@ export class Postzee implements INodeType {
 
 					if (model === 'recraft-v3') {
 						modelParams.style = this.getNodeParameter('mediaRecraftStyle', i, 'realistic_image') as string;
+					}
+
+					if (model === 'recraft-v4' || model === 'recraft-v4-pro') {
+						modelParams.outputFormat = this.getNodeParameter('mediaRecraftV4OutputFormat', i, 'image') as string;
+						if (model === 'recraft-v4') {
+							modelParams.style = this.getNodeParameter('mediaRecraftV4Style', i, 'realistic_image') as string;
+						}
+					}
+
+					if (model === 'gpt-image-2') {
+						modelParams.quality = this.getNodeParameter('mediaGptImage2Quality', i, 'high') as string;
 					}
 
 					if (model === 'flux-1.1-pro' || model === 'flux-1.1-ultra') {
@@ -2026,7 +2102,7 @@ export class Postzee implements INodeType {
 								date: type === 'schedule' ? this.getNodeParameter('date', i, '') : new Date().toISOString(),
 								tags,
 								posts: [{
-									integration: { id: channelId },
+									channel: { id: channelId },
 									value,
 									group: this.getNodeParameter('group', i, ''),
 									settings,

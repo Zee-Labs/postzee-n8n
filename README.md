@@ -156,7 +156,9 @@ For carousel/batch jobs:
 
 ## Supported Platforms
 
-Instagram, Facebook, LinkedIn, X (Twitter), TikTok, YouTube, Pinterest, Threads, Bluesky, Reddit, Mastodon, Discord, Slack, Medium, Dev.to, Hashnode, and more.
+Instagram, Facebook, LinkedIn, X (Twitter), TikTok, YouTube, Pinterest, Bluesky, Reddit, Mastodon, Discord, Slack, Medium, Dev.to, Hashnode, and more.
+
+Threads and Google Business Profile are coming soon (they cannot be connected in Postzee yet).
 
 ## Credentials
 

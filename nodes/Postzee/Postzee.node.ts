@@ -83,6 +83,12 @@ export class Postzee implements INodeType {
 						action: 'Get channels',
 					},
 					{
+						name: 'Get Instagram Trial Reel Results',
+						value: 'getTrialResults',
+						description: 'Get the results of an Instagram Trial Reel (views, reach and more at 1h, 6h, 24h, 48h, 72h and 7 days). Sharing it with followers is done in the Instagram app.',
+						action: 'Get instagram trial reel results',
+					},
+					{
 						name: 'Get Posts',
 						value: 'getPosts',
 						description: 'Get list of scheduled and published posts with their status, dates, and linked channels',
@@ -169,7 +175,7 @@ export class Postzee implements INodeType {
 					{ name: 'Pinterest', value: 'pinterest' },
 					{ name: 'Reddit', value: 'reddit' },
 					{ name: 'Slack', value: 'slack' },
-					{ name: 'Threads', value: 'threads' },
+					// Threads and Google Business Profile: coming soon in Postzee (not connectable yet).
 					{ name: 'TikTok', value: 'tiktok' },
 					{ name: 'X (Twitter)', value: 'x' },
 					{ name: 'YouTube', value: 'youtube' },
@@ -296,6 +302,73 @@ export class Postzee implements INodeType {
 					},
 				],
 				description: 'Instagram: Collaborators to tag',
+			},
+			{
+				displayName: 'Instagram: Trial Reel',
+				name: 'instagramTrialReel',
+				type: 'boolean',
+				displayOptions: {
+					show: {
+						operation: ['createPost'],
+						platform: ['instagram', 'instagram-standalone'],
+					},
+					hide: {
+						channel: [''],
+					},
+				},
+				default: false,
+				description:
+					'Whether to publish the Reel as a Trial Reel, shown mainly to people who do not follow the account yet. Needs a single video, Post type "Post", no collaborators and a professional account with 200+ followers.',
+			},
+			{
+				displayName: 'Instagram: Trial Mode',
+				name: 'instagramTrialGraduation',
+				type: 'options',
+				displayOptions: {
+					show: {
+						operation: ['createPost'],
+						platform: ['instagram', 'instagram-standalone'],
+						instagramTrialReel: [true],
+					},
+				},
+				options: [
+					{
+						name: 'Automatic',
+						value: 'SS_PERFORMANCE',
+						description: 'Instagram shows it to followers if it does well in the first 72 h',
+					},
+					{
+						name: 'Manual',
+						value: 'MANUAL',
+						description: 'You decide later and share it from the Instagram app',
+					},
+				],
+				default: 'SS_PERFORMANCE',
+			},
+			{
+				displayName: 'Instagram: If the Account Cannot Run a Trial',
+				name: 'instagramTrialFallback',
+				type: 'options',
+				displayOptions: {
+					show: {
+						operation: ['createPost'],
+						platform: ['instagram', 'instagram-standalone'],
+						instagramTrialReel: [true],
+					},
+				},
+				options: [
+					{
+						name: 'Do Not Publish',
+						value: 'fail',
+						description: 'Nothing is published and the post shows the reason',
+					},
+					{
+						name: 'Publish as a Regular Reel',
+						value: 'publish_normal',
+						description: 'Publishes it once as a regular Reel, visible to followers',
+					},
+				],
+				default: 'fail',
 			},
 			// LinkedIn Settings
 			{
@@ -844,12 +917,12 @@ export class Postzee implements INodeType {
 				type: 'string',
 				displayOptions: {
 					show: {
-						operation: ['deletePost'],
+						operation: ['deletePost', 'getTrialResults'],
 					},
 				},
 				default: '',
 				required: true,
-				description: 'ID of the post to delete',
+				description: 'ID of the post (as returned by Create Post)',
 			},
 
 			// ── Generate Image with AI parameters ──
@@ -1691,6 +1764,13 @@ export class Postzee implements INodeType {
 						settings.collaborators = Array.isArray(collaborators.collaborator)
 							? collaborators.collaborator
 							: [];
+
+						// Trial Reel: only sent when enabled (a real boolean, never a string).
+						if (this.getNodeParameter('instagramTrialReel', i, false) === true) {
+							settings.trial_reel = true;
+							settings.trial_graduation = this.getNodeParameter('instagramTrialGraduation', i, 'SS_PERFORMANCE') as string;
+							settings.trial_fallback = this.getNodeParameter('instagramTrialFallback', i, 'fail') as string;
+						}
 					}
 
 					// LinkedIn settings
@@ -1844,6 +1924,11 @@ export class Postzee implements INodeType {
 
 				if (operation === 'getIntegrations') {
 					responseData = await postzeeApiRequest.call(this, 'GET', '/channels');
+				}
+
+				if (operation === 'getTrialResults') {
+					const postId = encodeURIComponent(this.getNodeParameter('postId', i) as string);
+					responseData = await postzeeApiRequest.call(this, 'GET', `/posts/${postId}/trial-results`);
 				}
 
 				if (operation === 'deletePost') {

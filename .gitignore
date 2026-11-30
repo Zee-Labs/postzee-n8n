@@ -4,8 +4,13 @@ node_modules
 .tmp
 tmp
 dist
+.test-dist
 npm-debug.log*
 yarn.lock
+package-lock.json
 .vscode/launch.json
 .npmrc
-.env.deploy
+.env
+.env.*
+*.tsbuildinfo
+*.tgz

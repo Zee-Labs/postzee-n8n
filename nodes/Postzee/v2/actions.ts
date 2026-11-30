@@ -1,0 +1,783 @@
+import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
+
+import {
+	buildCreatePostBody,
+	buildPlatformSettings,
+	splitList,
+	toMediaList,
+	toUtcIso,
+	type ContentEntry,
+} from '../shared/posts';
+import {
+	IMAGE_POLL,
+	VIDEO_POLL,
+	isAvatarFinished,
+	isJobFailed,
+	isJobFinished,
+	pollUntilFinished,
+	type PollOptions,
+} from '../shared/polling';
+import { pathSegment, postzeeApiRequest } from '../shared/transport';
+import {
+	MAX_IMAGE_BYTES,
+	MAX_VIDEO_BYTES,
+	buildMultipartBody,
+	resolveUploadType,
+	safeFileName,
+} from '../shared/upload';
+
+type Ctx = IExecuteFunctions;
+
+const AVATAR_POLL: PollOptions = {
+	initialDelaySeconds: 20,
+	maxIntervalSeconds: 45,
+	maxWaitSeconds: 10 * 60,
+	backoffFactor: 1.5,
+};
+
+function toObjects(value: unknown): IDataObject[] {
+	if (Array.isArray(value)) return value.map((entry) => (entry ?? {}) as IDataObject);
+	if (value === undefined || value === null || value === '') return [{ success: true }];
+	if (typeof value === 'object') return [value as IDataObject];
+	return [{ result: value as string | number | boolean }];
+}
+
+function limitResults(this: Ctx, list: IDataObject[], i: number): IDataObject[] {
+	const returnAll = this.getNodeParameter('returnAll', i, false) as boolean;
+	if (returnAll) return list;
+	const limit = this.getNodeParameter('limit', i, 50) as number;
+	return list.slice(0, limit);
+}
+
+function requireText(
+	this: Ctx,
+	value: string,
+	label: string,
+	i: number,
+	min = 1,
+	max?: number,
+): string {
+	const text = (value ?? '').trim();
+	if (text.length < min) {
+		throw new NodeOperationError(
+			this.getNode(),
+			min > 1 ? `${label} needs at least ${min} characters` : `${label} is required`,
+			{ itemIndex: i },
+		);
+	}
+	if (max !== undefined && text.length > max) {
+		throw new NodeOperationError(this.getNode(), `${label} can have at most ${max} characters`, {
+			itemIndex: i,
+		});
+	}
+	return text;
+}
+
+function parseJsonOption(this: Ctx, value: unknown, label: string, i: number): IDataObject {
+	if (value === undefined || value === null || value === '') return {};
+	if (typeof value === 'object' && !Array.isArray(value)) return value as IDataObject;
+	if (typeof value === 'string') {
+		try {
+			const parsed = JSON.parse(value) as unknown;
+			if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
+				return parsed as IDataObject;
+		} catch {
+			// handled below
+		}
+	}
+	throw new NodeOperationError(this.getNode(), `${label} must be a JSON object`, { itemIndex: i });
+}
+
+/** Reads a dateTime parameter (string or Luxon DateTime from an expression). */
+function readDate(this: Ctx, name: string, i: number): string {
+	const raw = this.getNodeParameter(name, i, '') as unknown;
+	let text = '';
+	if (typeof raw === 'string') text = raw;
+	else if (raw && typeof (raw as { toISO?: () => string }).toISO === 'function') {
+		text = (raw as { toISO: () => string }).toISO();
+	} else if (raw instanceof Date) text = raw.toISOString();
+	if (!text) {
+		throw new NodeOperationError(this.getNode(), `The parameter "${name}" is required`, {
+			itemIndex: i,
+		});
+	}
+	try {
+		return toUtcIso(text, this.getTimezone());
+	} catch {
+		throw new NodeOperationError(this.getNode(), `"${text}" is not a valid date`, { itemIndex: i });
+	}
+}
+
+function isCancelled(this: Ctx): boolean {
+	const getSignal = (this as { getExecutionCancelSignal?: () => AbortSignal | undefined })
+		.getExecutionCancelSignal;
+	return typeof getSignal === 'function' ? getSignal.call(this)?.aborted === true : false;
+}
+
+/** Adds `mediaId` / `mediaUrl` shortcuts for the first finished media. */
+function withMediaShortcuts(status: IDataObject): IDataObject {
+	const medias = Array.isArray(status.medias) ? (status.medias as IDataObject[]) : [];
+	if (!medias.length) return status;
+	return { ...status, mediaId: medias[0].id, mediaUrl: medias[0].path };
+}
+
+async function waitForJob(
+	this: Ctx,
+	jobId: string,
+	poll: PollOptions,
+	maxWaitMinutes: number,
+	i: number,
+): Promise<IDataObject> {
+	const result = await pollUntilFinished(
+		{ ...poll, maxWaitSeconds: Math.max(1, maxWaitMinutes) * 60 },
+		{
+			fetchStatus: async () =>
+				(await postzeeApiRequest.call(this, 'GET', `/jobs/${pathSegment(jobId)}/status`, {
+					itemIndex: i,
+				})) as IDataObject,
+			isFinished: isJobFinished,
+			isCancelled: () => isCancelled.call(this),
+		},
+	);
+
+	if (result.finished && isJobFailed(result.status)) {
+		const reason = result.status.error ? String(result.status.error) : 'unknown reason';
+		throw new NodeOperationError(this.getNode(), `The generation failed: ${reason}`, {
+			itemIndex: i,
+			description: `Job ID: ${jobId}. Credits of failed generations are returned to the team by Postzee.`,
+		});
+	}
+
+	const status = withMediaShortcuts(result.status);
+	return result.finished
+		? status
+		: {
+				jobId,
+				...status,
+				waitTimedOut: true,
+				note: 'Still processing. Check it later with Job > Get Status.',
+			};
+}
+
+// ── Post ─────────────────────────────────────────────────────────────────────
+
+async function postCreate(this: Ctx, i: number): Promise<IDataObject[]> {
+	const platform = this.getNodeParameter('platform', i) as string;
+	const channelId = requireText.call(
+		this,
+		this.getNodeParameter('channelId', i) as string,
+		'Channel',
+		i,
+	);
+	const postType = this.getNodeParameter('postType', i) as 'now' | 'schedule' | 'draft';
+	const content = this.getNodeParameter('content', i, '') as string;
+	const mediaParam = this.getNodeParameter('media', i, {}) as IDataObject;
+	const options = this.getNodeParameter('options', i, {}) as IDataObject;
+
+	const media = toMediaList(mediaParam.items);
+	if (media.some((entry) => !entry.id || !entry.path)) {
+		throw new NodeOperationError(this.getNode(), 'Every media needs both its ID and its URL', {
+			itemIndex: i,
+		});
+	}
+	if (!content.trim() && !media.length) {
+		throw new NodeOperationError(this.getNode(), 'Add some content or at least one media', {
+			itemIndex: i,
+		});
+	}
+
+	const entries: ContentEntry[] = [{ content, media }];
+	const thread = (options.thread as IDataObject | undefined)?.messages;
+	if (Array.isArray(thread)) {
+		for (const message of thread as IDataObject[]) {
+			const pairs = splitList(message.media).map((pair) => {
+				const [id, ...rest] = pair.split('|');
+				return { id: (id ?? '').trim(), path: rest.join('|').trim() };
+			});
+			if (pairs.some((pair) => !pair.id || !pair.path)) {
+				throw new NodeOperationError(this.getNode(), 'Thread media must be written as "ID|URL"', {
+					itemIndex: i,
+				});
+			}
+			if (String(message.content ?? '').trim() || pairs.length) {
+				entries.push({ content: String(message.content ?? ''), media: pairs });
+			}
+		}
+	}
+
+	const settings = {
+		...buildPlatformSettings(platform, (name, fallback) =>
+			this.getNodeParameter(name, i, fallback),
+		),
+		...parseJsonOption.call(this, options.extraSettings, 'Extra Settings (JSON)', i),
+		__type: platform,
+	};
+
+	const body = buildCreatePostBody({
+		type: postType,
+		date: postType === 'schedule' ? readDate.call(this, 'date', i) : undefined,
+		channelId,
+		settings,
+		entries,
+		shortLink: options.shortLink === true,
+		tags: splitList(options.tags),
+		group:
+			typeof options.group === 'string' && options.group.trim() ? options.group.trim() : undefined,
+	});
+
+	return toObjects(await postzeeApiRequest.call(this, 'POST', '/posts', { body, itemIndex: i }));
+}
+
+async function postGetAll(this: Ctx, i: number): Promise<IDataObject[]> {
+	const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
+	const qs: IDataObject = {
+		startDate: readDate.call(this, 'startDate', i),
+		endDate: readDate.call(this, 'endDate', i),
+	};
+	if (filters.customer) qs.customer = filters.customer;
+	const response = (await postzeeApiRequest.call(this, 'GET', '/posts', {
+		qs,
+		itemIndex: i,
+	})) as IDataObject;
+	const posts = Array.isArray(response?.posts) ? (response.posts as IDataObject[]) : [];
+	return limitResults.call(this, posts, i);
+}
+
+async function postAction(this: Ctx, operation: string, i: number): Promise<IDataObject[]> {
+	if (operation === 'create') return await postCreate.call(this, i);
+	if (operation === 'getAll') return await postGetAll.call(this, i);
+
+	const postId = pathSegment(
+		requireText.call(this, this.getNodeParameter('postId', i) as string, 'Post ID', i),
+	);
+	if (operation === 'get') {
+		return toObjects(
+			await postzeeApiRequest.call(this, 'GET', `/posts/${postId}`, { itemIndex: i }),
+		);
+	}
+	if (operation === 'getTrialResults') {
+		return toObjects(
+			await postzeeApiRequest.call(this, 'GET', `/posts/${postId}/trial-results`, { itemIndex: i }),
+		);
+	}
+	if (operation === 'delete') {
+		const response = await postzeeApiRequest.call(this, 'DELETE', `/posts/${postId}`, {
+			itemIndex: i,
+		});
+		const result = toObjects(response)[0];
+		return [{ success: true, postId: decodeURIComponent(postId), ...result }];
+	}
+	throw new NodeOperationError(this.getNode(), `Unknown post operation "${operation}"`, {
+		itemIndex: i,
+	});
+}
+
+// ── Channel / Customer ───────────────────────────────────────────────────────
+
+async function channelAction(this: Ctx, operation: string, i: number): Promise<IDataObject[]> {
+	if (operation === 'getAll') {
+		const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
+		let channels = toObjects(
+			await postzeeApiRequest.call(this, 'GET', '/channels', { itemIndex: i }),
+		);
+		if (typeof filters.platform === 'string' && filters.platform.trim()) {
+			const platform = filters.platform.trim().toLowerCase();
+			channels = channels.filter((channel) => String(channel.platform).toLowerCase() === platform);
+		}
+		if (filters.includeDisabled === false) {
+			channels = channels.filter((channel) => channel.disabled !== true);
+		}
+		return limitResults.call(this, channels, i);
+	}
+	const channelId = pathSegment(
+		requireText.call(this, this.getNodeParameter('channelId', i) as string, 'Channel', i),
+	);
+	if (operation === 'get') {
+		return toObjects(
+			await postzeeApiRequest.call(this, 'GET', `/channels/${channelId}`, { itemIndex: i }),
+		);
+	}
+	if (operation === 'getFreeSlot') {
+		const response = (await postzeeApiRequest.call(this, 'GET', `/find-slot/${channelId}`, {
+			itemIndex: i,
+		})) as IDataObject;
+		return [{ channelId: decodeURIComponent(channelId), ...response }];
+	}
+	throw new NodeOperationError(this.getNode(), `Unknown channel operation "${operation}"`, {
+		itemIndex: i,
+	});
+}
+
+async function customerAction(this: Ctx, operation: string, i: number): Promise<IDataObject[]> {
+	if (operation !== 'getAll') {
+		throw new NodeOperationError(this.getNode(), `Unknown customer operation "${operation}"`, {
+			itemIndex: i,
+		});
+	}
+	const response = await postzeeApiRequest.call(this, 'GET', '/customers', { itemIndex: i });
+	return limitResults.call(this, Array.isArray(response) ? (response as IDataObject[]) : [], i);
+}
+
+// ── Media ────────────────────────────────────────────────────────────────────
+
+async function mediaUpload(this: Ctx, i: number): Promise<IDataObject[]> {
+	const binaryPropertyName = this.getNodeParameter('binaryPropertyName', i) as string;
+	const binary = this.helpers.assertBinaryData(i, binaryPropertyName);
+	const type = resolveUploadType(binary.mimeType, binary.fileName);
+	if (!type) {
+		throw new NodeOperationError(
+			this.getNode(),
+			`Postzee does not accept "${binary.mimeType || 'unknown'}" files`,
+			{ itemIndex: i, description: 'Accepted: JPG, PNG, WEBP, GIF, MP4, MOV and WEBM.' },
+		);
+	}
+	const data = await this.helpers.getBinaryDataBuffer(i, binaryPropertyName);
+	const maxBytes = type.kind === 'image' ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
+	if (data.length > maxBytes) {
+		throw new NodeOperationError(
+			this.getNode(),
+			`The file is too large (${Math.ceil(data.length / 1024 / 1024)} MB)`,
+			{ itemIndex: i, description: 'Images can be up to 25 MB and videos up to 500 MB.' },
+		);
+	}
+	const multipart = buildMultipartBody(data, safeFileName(binary.fileName, type.mime), type.mime);
+	const response = await postzeeApiRequest.call(this, 'POST', '/upload', {
+		body: multipart.body,
+		headers: { 'Content-Type': multipart.contentType },
+		isUpload: true,
+		itemIndex: i,
+	});
+	return toObjects(response);
+}
+
+// ── Image ────────────────────────────────────────────────────────────────────
+
+export function buildImageRequest(
+	model: string,
+	prompt: string,
+	aspectRatio: string,
+	options: IDataObject,
+	extraModelParams: IDataObject,
+): IDataObject {
+	const body: IDataObject = { model, prompt, aspectRatio };
+	const imageUrls = splitList(options.imageUrls);
+	if (imageUrls.length) body.imageUrls = imageUrls;
+
+	const modelParams: IDataObject = {};
+	if (typeof options.quality === 'string' && options.quality) modelParams.quality = options.quality;
+	if (typeof options.style === 'string' && options.style.trim())
+		modelParams.style = options.style.trim();
+	if (typeof options.renderingSpeed === 'string' && options.renderingSpeed) {
+		modelParams.rendering_speed = options.renderingSpeed;
+	}
+	if (typeof options.negativePrompt === 'string' && options.negativePrompt.trim()) {
+		modelParams.negative_prompt = options.negativePrompt.trim();
+	}
+	if (typeof options.seed === 'number') modelParams.seed = options.seed;
+	Object.assign(modelParams, extraModelParams);
+	if (Object.keys(modelParams).length) body.modelParams = modelParams;
+
+	if (typeof options.avatarId === 'string' && options.avatarId.trim()) {
+		body.avatarId = options.avatarId.trim();
+		const kinds = options.avatarReferenceKinds;
+		if (Array.isArray(kinds) && kinds.length) body.avatarReferenceKinds = kinds;
+	}
+	if (typeof options.loraId === 'string' && options.loraId.trim()) {
+		body.loraId = options.loraId.trim();
+		if (typeof options.loraScale === 'number') body.loraScale = options.loraScale;
+	}
+	return body;
+}
+
+async function imageGenerate(this: Ctx, i: number): Promise<IDataObject[]> {
+	const model = requireText.call(this, this.getNodeParameter('model', i) as string, 'Model', i);
+	const prompt = requireText.call(
+		this,
+		this.getNodeParameter('prompt', i) as string,
+		'Prompt',
+		i,
+		5,
+		20000,
+	);
+	const aspectRatio = this.getNodeParameter('aspectRatio', i, '1:1') as string;
+	const quantity = Math.min(
+		Math.max(Math.round(this.getNodeParameter('quantity', i, 1) as number), 1),
+		4,
+	);
+	const options = this.getNodeParameter('options', i, {}) as IDataObject;
+	const wait = this.getNodeParameter('waitForCompletion', i, true) as boolean;
+
+	if (
+		typeof options.avatarId === 'string' &&
+		options.avatarId.trim() &&
+		typeof options.loraId === 'string' &&
+		options.loraId.trim()
+	) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Use either an avatar or an influencer, not both',
+			{
+				itemIndex: i,
+			},
+		);
+	}
+
+	const body = buildImageRequest(
+		model,
+		prompt,
+		aspectRatio,
+		options,
+		parseJsonOption.call(this, options.modelParams, 'Model Parameters (JSON)', i),
+	);
+
+	// One request per image: each one is a separate, separately charged job
+	// whose status can be followed on its own. Never retried automatically.
+	const jobs: IDataObject[] = [];
+	for (let n = 0; n < quantity; n++) {
+		jobs.push(
+			(await postzeeApiRequest.call(this, 'POST', '/generate-image', {
+				body,
+				itemIndex: i,
+			})) as IDataObject,
+		);
+	}
+	if (!wait) return jobs;
+
+	const maxWaitMinutes = this.getNodeParameter('maxWaitMinutes', i, 10) as number;
+	const results: IDataObject[] = [];
+	for (const job of jobs) {
+		results.push(await waitForJob.call(this, String(job.jobId), IMAGE_POLL, maxWaitMinutes, i));
+	}
+	return results;
+}
+
+// ── Video ────────────────────────────────────────────────────────────────────
+
+export function buildVideoRequest(
+	model: string,
+	prompt: string,
+	duration: number,
+	aspectRatio: string,
+	options: IDataObject,
+): IDataObject {
+	const body: IDataObject = { model, prompt, duration, aspectRatio };
+	if (typeof options.resolution === 'string' && options.resolution)
+		body.resolution = options.resolution;
+	if (typeof options.generateAudio === 'boolean') body.generateAudio = options.generateAudio;
+	if (typeof options.negativePrompt === 'string' && options.negativePrompt.trim()) {
+		body.negativePrompt = options.negativePrompt.trim();
+	}
+	if (typeof options.imageUrl === 'string' && options.imageUrl.trim())
+		body.imageUrl = options.imageUrl.trim();
+	if (typeof options.endImageUrl === 'string' && options.endImageUrl.trim()) {
+		body.endImageUrl = options.endImageUrl.trim();
+	}
+	if (typeof options.seed === 'number') body.seed = Math.max(0, Math.round(options.seed));
+	return body;
+}
+
+export function buildAvatarVideoRequest(
+	script: string,
+	avatarId: string,
+	avatarType: string,
+	voiceId: string,
+	options: IDataObject,
+): IDataObject {
+	const body: IDataObject = { script, avatarId, avatarType, voiceId };
+	if (options.aspectRatio === '16:9' || options.aspectRatio === '9:16')
+		body.aspectRatio = options.aspectRatio;
+	if (typeof options.captions === 'boolean') body.captions = options.captions;
+	if (typeof options.voiceSpeed === 'number') body.voiceSpeed = options.voiceSpeed;
+	if (typeof options.voicePitch === 'number') body.voicePitch = options.voicePitch;
+	if (typeof options.background === 'string' && options.background.trim()) {
+		body.background = options.background.trim();
+	}
+	return body;
+}
+
+async function videoAction(this: Ctx, operation: string, i: number): Promise<IDataObject[]> {
+	let job: IDataObject;
+	if (operation === 'generate') {
+		const body = buildVideoRequest(
+			requireText.call(this, this.getNodeParameter('model', i) as string, 'Model', i),
+			requireText.call(this, this.getNodeParameter('prompt', i) as string, 'Prompt', i, 5, 10000),
+			this.getNodeParameter('duration', i, 5) as number,
+			this.getNodeParameter('aspectRatio', i, '16:9') as string,
+			this.getNodeParameter('options', i, {}) as IDataObject,
+		);
+		if (body.endImageUrl && !body.imageUrl) {
+			throw new NodeOperationError(this.getNode(), 'An end image needs a start image too', {
+				itemIndex: i,
+			});
+		}
+		job = (await postzeeApiRequest.call(this, 'POST', '/generate-video-ai', {
+			body,
+			itemIndex: i,
+		})) as IDataObject;
+	} else if (operation === 'generateAvatarVideo') {
+		const body = buildAvatarVideoRequest(
+			requireText.call(this, this.getNodeParameter('script', i) as string, 'Script', i, 20, 1500),
+			requireText.call(this, this.getNodeParameter('avatarId', i) as string, 'Avatar', i),
+			this.getNodeParameter('avatarType', i, 'avatar') as string,
+			requireText.call(this, this.getNodeParameter('voiceId', i) as string, 'Voice', i),
+			this.getNodeParameter('avatarVideoOptions', i, {}) as IDataObject,
+		);
+		job = (await postzeeApiRequest.call(this, 'POST', '/generate-heygen-video', {
+			body,
+			itemIndex: i,
+		})) as IDataObject;
+	} else {
+		throw new NodeOperationError(this.getNode(), `Unknown video operation "${operation}"`, {
+			itemIndex: i,
+		});
+	}
+
+	if (!(this.getNodeParameter('waitForCompletion', i, true) as boolean)) return [job];
+	const maxWaitMinutes = this.getNodeParameter('maxWaitMinutes', i, 20) as number;
+	return [await waitForJob.call(this, String(job.jobId), VIDEO_POLL, maxWaitMinutes, i)];
+}
+
+// ── Job ──────────────────────────────────────────────────────────────────────
+
+async function jobAction(this: Ctx, operation: string, i: number): Promise<IDataObject[]> {
+	const jobId = requireText.call(this, this.getNodeParameter('jobId', i) as string, 'Job ID', i);
+	if (operation === 'get') {
+		const status = (await postzeeApiRequest.call(
+			this,
+			'GET',
+			`/jobs/${pathSegment(jobId)}/status`,
+			{
+				itemIndex: i,
+			},
+		)) as IDataObject;
+		return [withMediaShortcuts(status)];
+	}
+	if (operation === 'wait') {
+		const maxWaitMinutes = this.getNodeParameter('maxWaitMinutes', i, 20) as number;
+		return [
+			await waitForJob.call(
+				this,
+				jobId,
+				{ ...IMAGE_POLL, maxIntervalSeconds: 90 },
+				maxWaitMinutes,
+				i,
+			),
+		];
+	}
+	throw new NodeOperationError(this.getNode(), `Unknown job operation "${operation}"`, {
+		itemIndex: i,
+	});
+}
+
+// ── Avatar ───────────────────────────────────────────────────────────────────
+
+export function buildAvatarCreateBody(
+	name: string,
+	renderStyle: string,
+	illustrationDimension: string | undefined,
+	look: IDataObject,
+): IDataObject {
+	const body: IDataObject = { name, renderStyle };
+	if (renderStyle === 'illustration' && illustrationDimension)
+		body.illustrationDimension = illustrationDimension;
+	for (const [key, value] of Object.entries(look)) {
+		if (value === undefined || value === null || value === '') continue;
+		if (key === 'referenceUrls') {
+			const urls = splitList(value);
+			if (urls.length) body.referenceUrls = urls.slice(0, 8);
+			continue;
+		}
+		if (Array.isArray(value) && !value.length) continue;
+		if (typeof value === 'string') {
+			body[key] = value.trim();
+			continue;
+		}
+		body[key] = value;
+	}
+	if (!body.referenceUrls) delete body.referenceMode;
+	return body;
+}
+
+async function avatarAction(this: Ctx, operation: string, i: number): Promise<IDataObject[]> {
+	if (operation === 'create') {
+		const body = buildAvatarCreateBody(
+			requireText.call(this, this.getNodeParameter('name', i) as string, 'Name', i, 1, 80),
+			this.getNodeParameter('renderStyle', i) as string,
+			this.getNodeParameter('illustrationDimension', i, undefined) as string | undefined,
+			this.getNodeParameter('look', i, {}) as IDataObject,
+		);
+		const avatar = (await postzeeApiRequest.call(this, 'POST', '/avatars', {
+			body,
+			itemIndex: i,
+		})) as IDataObject;
+		if (!(this.getNodeParameter('waitForCompletion', i, true) as boolean) || !avatar?.id)
+			return [avatar];
+		const maxWaitMinutes = this.getNodeParameter('maxWaitMinutes', i, 10) as number;
+		const result = await pollUntilFinished(
+			{ ...AVATAR_POLL, maxWaitSeconds: Math.max(1, maxWaitMinutes) * 60 },
+			{
+				fetchStatus: async () =>
+					(await postzeeApiRequest.call(this, 'GET', `/avatars/${pathSegment(String(avatar.id))}`, {
+						itemIndex: i,
+					})) as IDataObject,
+				isFinished: isAvatarFinished,
+				isCancelled: () => isCancelled.call(this),
+			},
+		);
+		if (!result.finished) return [{ ...avatar, ...result.status, waitTimedOut: true }];
+		return [result.status];
+	}
+
+	if (operation === 'estimate') {
+		const renderStyle = this.getNodeParameter('renderStyle', i) as string;
+		const options = this.getNodeParameter('estimateOptions', i, {}) as IDataObject;
+		const body: IDataObject = { renderStyle };
+		if (renderStyle === 'illustration') {
+			body.illustrationDimension = this.getNodeParameter(
+				'illustrationDimension',
+				i,
+				'd2',
+			) as string;
+		}
+		if (options.aspectRatio) body.aspectRatio = options.aspectRatio;
+		if (typeof options.model === 'string' && options.model.trim())
+			body.model = options.model.trim();
+		return toObjects(
+			await postzeeApiRequest.call(this, 'POST', '/avatars/estimate', { body, itemIndex: i }),
+		);
+	}
+
+	if (operation === 'getAll') {
+		const scope = this.getNodeParameter('scope', i, 'mine') as string;
+		const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
+		const returnAll = this.getNodeParameter('returnAll', i, false) as boolean;
+		const limit = returnAll ? Infinity : (this.getNodeParameter('limit', i, 50) as number);
+		const results: IDataObject[] = [];
+		let cursor: string | undefined;
+		do {
+			const qs: IDataObject = { scope, ...filters };
+			if (cursor) qs.cursor = cursor;
+			const page = (await postzeeApiRequest.call(this, 'GET', '/avatars', {
+				qs,
+				itemIndex: i,
+			})) as IDataObject;
+			const pageItems = Array.isArray(page?.items) ? (page.items as IDataObject[]) : [];
+			results.push(...pageItems);
+			cursor =
+				typeof page?.nextCursor === 'string' && page.nextCursor ? page.nextCursor : undefined;
+			if (!pageItems.length) break;
+		} while (cursor && results.length < limit);
+		return Number.isFinite(limit) ? results.slice(0, limit) : results;
+	}
+
+	const avatarId = pathSegment(
+		requireText.call(this, this.getNodeParameter('avatarId', i) as string, 'Avatar ID', i),
+	);
+	if (operation === 'get') {
+		return toObjects(
+			await postzeeApiRequest.call(this, 'GET', `/avatars/${avatarId}`, { itemIndex: i }),
+		);
+	}
+	if (operation === 'rename') {
+		const name = requireText.call(
+			this,
+			this.getNodeParameter('name', i) as string,
+			'Name',
+			i,
+			1,
+			80,
+		);
+		await postzeeApiRequest.call(this, 'PATCH', `/avatars/${avatarId}`, {
+			body: { name },
+			itemIndex: i,
+		});
+		return [{ success: true, id: decodeURIComponent(avatarId), name }];
+	}
+	if (operation === 'delete') {
+		await postzeeApiRequest.call(this, 'DELETE', `/avatars/${avatarId}`, { itemIndex: i });
+		return [{ success: true, id: decodeURIComponent(avatarId) }];
+	}
+	throw new NodeOperationError(this.getNode(), `Unknown avatar operation "${operation}"`, {
+		itemIndex: i,
+	});
+}
+
+// ── Account / Prompt ─────────────────────────────────────────────────────────
+
+async function accountAction(this: Ctx, operation: string, i: number): Promise<IDataObject[]> {
+	if (operation !== 'getCredits') {
+		throw new NodeOperationError(this.getNode(), `Unknown account operation "${operation}"`, {
+			itemIndex: i,
+		});
+	}
+	return toObjects(await postzeeApiRequest.call(this, 'GET', '/credits', { itemIndex: i }));
+}
+
+async function promptAction(this: Ctx, operation: string, i: number): Promise<IDataObject[]> {
+	if (operation !== 'enhance') {
+		throw new NodeOperationError(this.getNode(), `Unknown prompt operation "${operation}"`, {
+			itemIndex: i,
+		});
+	}
+	const options = this.getNodeParameter('options', i, {}) as IDataObject;
+	const body: IDataObject = {
+		prompt: requireText.call(
+			this,
+			this.getNodeParameter('prompt', i) as string,
+			'Prompt',
+			i,
+			1,
+			2000,
+		),
+		mediaType: this.getNodeParameter('mediaType', i, 'image') as string,
+	};
+	if (typeof options.model === 'string' && options.model.trim()) body.model = options.model.trim();
+	if (typeof options.stylePreferences === 'string' && options.stylePreferences.trim()) {
+		body.stylePreferences = options.stylePreferences.trim().slice(0, 500);
+	}
+	return toObjects(
+		await postzeeApiRequest.call(this, 'POST', '/enhance-prompt', { body, itemIndex: i }),
+	);
+}
+
+export async function executeOperation(
+	this: Ctx,
+	resource: string,
+	operation: string,
+	i: number,
+): Promise<IDataObject[]> {
+	switch (resource) {
+		case 'post':
+			return await postAction.call(this, operation, i);
+		case 'channel':
+			return await channelAction.call(this, operation, i);
+		case 'customer':
+			return await customerAction.call(this, operation, i);
+		case 'media':
+			if (operation === 'upload') return await mediaUpload.call(this, i);
+			break;
+		case 'image':
+			if (operation === 'generate') return await imageGenerate.call(this, i);
+			break;
+		case 'video':
+			return await videoAction.call(this, operation, i);
+		case 'job':
+			return await jobAction.call(this, operation, i);
+		case 'avatar':
+			return await avatarAction.call(this, operation, i);
+		case 'account':
+			return await accountAction.call(this, operation, i);
+		case 'prompt':
+			return await promptAction.call(this, operation, i);
+		default:
+			break;
+	}
+	throw new NodeOperationError(
+		this.getNode(),
+		`Unknown operation "${operation}" for "${resource}"`,
+		{
+			itemIndex: i,
+		},
+	);
+}

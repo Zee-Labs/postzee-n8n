@@ -1,4 +1,4 @@
-import {
+import type {
 	IAuthenticateGeneric,
 	ICredentialTestRequest,
 	ICredentialType,
@@ -7,8 +7,13 @@ import {
 
 export class PostzeeApi implements ICredentialType {
 	name = 'postzeeApi';
+
 	displayName = 'Postzee API';
-	documentationUrl = 'https://docs.postzee.app/api';
+
+	icon = { light: 'file:postzee.svg', dark: 'file:postzee.svg' } as const;
+
+	documentationUrl = 'https://docs.postzee.app';
+
 	properties: INodeProperties[] = [
 		{
 			displayName: 'API Key',
@@ -16,6 +21,9 @@ export class PostzeeApi implements ICredentialType {
 			type: 'string',
 			typeOptions: { password: true },
 			default: '',
+			required: true,
+			description:
+				'Your Postzee API key. Find it in Postzee under Settings > Public API (https://postzee.app).',
 		},
 	];
 
@@ -24,14 +32,15 @@ export class PostzeeApi implements ICredentialType {
 		properties: {
 			headers: {
 				Authorization: '={{$credentials.apiKey}}',
-			}
+			},
 		},
 	};
 
 	test: ICredentialTestRequest = {
 		request: {
-			baseURL: 'https://api.postzee.app',
-			url: '/public/v1/is-connected',
+			baseURL: 'https://api.postzee.app/public/v1',
+			url: '/is-connected',
+			method: 'GET',
 		},
 	};
 }

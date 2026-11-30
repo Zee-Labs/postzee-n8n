@@ -1,17 +1,17 @@
 {
-	"node": "n8n-nodes-base.postzee",
+	"node": "n8n-nodes-postzee.postzee",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
-	"categories": ["Social Media", "Marketing & Content", "AI"],
+	"categories": ["Marketing & Content"],
 	"resources": {
 		"credentialDocumentation": [
 			{
-				"url": "https://postzee.app"
+				"url": "https://docs.postzee.app"
 			}
 		],
 		"primaryDocumentation": [
 			{
-				"url": "https://postzee.app"
+				"url": "https://docs.postzee.app"
 			}
 		]
 	}

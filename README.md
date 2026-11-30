@@ -1,190 +1,125 @@
 # n8n-nodes-postzee
 
-This is an n8n community node that allows you to use [Postzee](https://postzee.app) in your n8n workflows.
+This is an n8n community node for [Postzee](https://postzee.app). It lets you publish and schedule social media posts on 25+ networks and generate AI images, videos and avatar videos from your n8n workflows.
 
-Postzee is a powerful AI-powered social media management platform that allows you to create, schedule, and automate your social media content — including AI image generation, carousel creation from templates, and multi-platform publishing.
+Postzee is an AI-powered social media management platform. [n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/sustainable-use-license/) workflow automation platform.
 
-[n8n](https://n8n.io/) is a [fair-code licensed](https://docs.n8n.io/reference/license/) workflow automation platform.
+- [Installation](#installation)
+- [Credentials](#credentials)
+- [Operations](#operations)
+- [How long-running AI jobs work](#how-long-running-ai-jobs-work)
+- [Examples](#examples)
+- [Errors](#errors)
+- [Compatibility](#compatibility)
+- [Resources](#resources)
 
 ## Installation
 
 Follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/) in the n8n community nodes documentation.
 
-### Quick Installation
+1. In n8n, open **Settings > Community Nodes**.
+2. Select **Install**.
+3. Enter `n8n-nodes-postzee` and confirm.
 
-1. Go to **Settings** in your n8n instance
-2. Click on **Community Nodes**
-3. Click on **Install**
-4. Enter `n8n-nodes-postzee` in the npm Package Name field
-5. Click **Install**
-
-![Installing Postzee Community Node](https://cdn1.postzee.app/community-node.png)
-
-### Manual Installation (without Docker)
-
-Go to your n8n installation directory (usually `~/.n8n`):
-
-```bash
-cd ~/.n8n/custom
-npm install n8n-nodes-postzee
-```
-
-### Installation with Docker
-
-Create a folder for custom nodes and install the package:
-
-```bash
-mkdir -p ~/n8n-custom-nodes
-cd ~/n8n-custom-nodes
-npm init -y
-npm install n8n-nodes-postzee
-```
-
-Then mount the folder when running n8n:
-
-```bash
-docker run -it --rm \
-  --name n8n \
-  -p 5678:5678 \
-  -e N8N_CUSTOM_EXTENSIONS="~/n8n-custom-nodes" \
-  -v ~/.n8n:/home/node/.n8n \
-  n8nio/n8n
-```
-
-## Operations
-
-The Postzee node supports the following operations:
-
-### Content Creation
-
-- **Generate Media with AI** — Generate one or more images using AI models (Nano Banana, GPT Image, Ideogram, etc.). Returns a `jobId` for status polling.
-- **Generate from Template** — Generate images or carousels from a Postzee template. Aspect ratio is determined automatically from the template. Supports 4 modes:
-  - **AI generates everything** — Provide a prompt, AI creates all texts and images. Use `contentSlides` to control how many times the model slide is cloned (0 = use template default layout).
-  - **Manual texts + AI images** — You provide texts, AI generates the images. Use `contentSlides` to control model slide cloning.
-  - **Manual texts + external images** — You provide texts and image URLs (no AI cost). Number of slides is determined by the slots you provide.
-  - **Fully manual** — You provide all content, Postzee just assembles the template. Number of slides is determined by the slots you provide.
-
-### Status & Monitoring
-
-- **Job Status** — Check the status of any generation job (image or carousel). Returns completion status and media URLs when ready. Use this in a loop to poll until generation is complete.
-
-### Publishing
-
-- **Create Post** — Schedule or immediately publish posts to 30+ social media platforms (Instagram, LinkedIn, X, TikTok, Facebook, and more)
-- **Delete Post** — Delete a scheduled or published post by ID
-
-### Media & Channels
-
-- **Upload File** — Upload media files (images/videos) to your Postzee library
-- **Get Channels** — Get a list of your connected social media channels
-- **Get Posts** — Get a list of your scheduled/published posts
-
-## Workflow Examples
-
-### Generate AI Image → Post to Instagram
-
-```
-[Postzee: Generate Media] → [Wait 10s] → [Postzee: Job Status] → [IF success] → [Postzee: Create Post]
-```
-
-1. **Generate Media** — Model: Nano Banana, Prompt: "A sunset over mountains", Quantity: 1
-2. **Wait** — 10 seconds (AI generation time)
-3. **Job Status** — Job ID: `{{$json.jobId}}`
-4. **IF** — Check `{{$json.status}}` equals `success`
-   - **Yes** → Create Post with `{{$json.medias[0].id}}` and `{{$json.medias[0].path}}`
-   - **No** → Loop back to Wait (or handle error if `status === "failed"`)
-
-### Generate Carousel from Template → Post
-
-```
-[Postzee: Generate from Template] → [Wait 30s] → [Postzee: Job Status] → [IF complete] → [Postzee: Create Post]
-```
-
-1. **Generate from Template** — Select template, Mode: AI generates everything, Prompt: "7 productivity tips"
-2. **Wait** — 30 seconds (multiple images being generated)
-3. **Job Status** — Job ID: `{{$json.jobId}}`
-4. **IF** — Check `{{$json.status}}` equals `complete`
-   - **Yes** → Create Post with all medias from `{{$json.medias}}`
-   - **No** → Loop back to Wait
-
-### Automated Daily Content Pipeline
-
-```
-[Schedule Trigger] → [Generate from Template] → [Wait] → [Job Status Loop] → [Create Post to Multiple Platforms]
-```
-
-## Job Status Response
-
-The **Job Status** operation returns a unified response format:
-
-```json
-{
-  "jobId": "abc-123",
-  "jobType": "task",
-  "status": "success",
-  "medias": [
-    {
-      "id": "media-uuid",
-      "path": "https://cdn.postzee.app/image.jpg",
-      "type": "image"
-    }
-  ]
-}
-```
-
-For carousel/batch jobs:
-
-```json
-{
-  "jobId": "group-456",
-  "jobType": "group",
-  "status": "complete",
-  "completed": 7,
-  "total": 7,
-  "medias": [
-    { "id": "media-1", "path": "https://cdn.postzee.app/slide1.jpg", "type": "image", "order": 0 },
-    { "id": "media-2", "path": "https://cdn.postzee.app/slide2.jpg", "type": "image", "order": 1 }
-  ]
-}
-```
-
-**Status values:**
-- `processing` — Generation in progress
-- `success` — Single media completed
-- `complete` — All medias in group completed
-- `failed` — Generation failed (check `error` field)
-
-## Supported Platforms
-
-Instagram, Facebook, LinkedIn, X (Twitter), TikTok, YouTube, Pinterest, Bluesky, Reddit, Mastodon, Discord, Slack, Medium, Dev.to, Hashnode, and more.
-
-Threads and Google Business Profile are coming soon (they cannot be connected in Postzee yet).
+The package has no runtime dependencies.
 
 ## Credentials
 
-You need to obtain an API key from your Postzee account:
+The node authenticates with a Postzee API key.
 
-1. Log in to your [Postzee account](https://postzee.app)
-2. Go to **Settings → API**
-3. Generate a new API key
-4. Copy and paste it into the n8n credential configuration
+1. Sign in to [Postzee](https://postzee.app).
+2. Open **Settings > Public API** and copy your API key. The public API is available on paid plans.
+3. In n8n, create a **Postzee API** credential and paste the key.
+
+n8n checks the key when you save the credential. The key is sent in the `Authorization` header to `https://api.postzee.app` only and is never written to node output or error messages.
+
+## Operations
+
+| Resource     | Operations                                                                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Post**     | Create (publish now, schedule or save as draft), Get (publication status and link), Get Many (by date range and customer), Delete, Get Instagram Trial Reel Results |
+| **Channel**  | Get, Get Many, Get Next Free Slot                                                                                                                                   |
+| **Customer** | Get Many                                                                                                                                                            |
+| **Media**    | Upload (JPG, PNG, WEBP, GIF up to 25 MB; MP4, MOV, WEBM up to 500 MB)                                                                                               |
+| **Image**    | Generate (any Postzee image model, 1 to 4 images, reference images, AI avatar or influencer identity)                                                               |
+| **Video**    | Generate (text-to-video and image-to-video models), Generate Avatar Video (HeyGen account connected to your Postzee team)                                           |
+| **Job**      | Get Status, Wait for Completion                                                                                                                                     |
+| **Avatar**   | Create, Estimate Cost, Get, Get Many, Rename, Delete                                                                                                                |
+| **Account**  | Get Credits                                                                                                                                                         |
+| **Prompt**   | Enhance (turn a short idea into a detailed image or video prompt)                                                                                                   |
+
+The image and video model lists are loaded from Postzee, so new models appear in the node without an update.
+
+### Create Post
+
+Pick the **Platform**, then the **Channel** (only channels of that platform are listed), the text and the media. Platform-specific fields appear for the chosen platform, for example:
+
+- **Instagram**: post or story, collaborators, Trial Reels.
+- **YouTube**: title, privacy, tags, made for kids, altered or synthetic content.
+- **TikTok**: privacy (choose it on purpose for every post), comments, duet, stitch, own brand and branded content disclosure, made with AI, publish directly or send to the TikTok inbox.
+- **Pinterest**: board, title and link. **Reddit**: subreddit, title, kind and flair. **Discord and Slack**: channel ID.
+- **Medium, Dev.to, Hashnode, WordPress, Listmonk**: title and the fields each one requires.
+
+Under **Options** you can add a thread or comments, Postzee tags, link shortening, a group ID and extra platform settings as JSON.
+
+Media come from **Media > Upload** or from a finished generation: use the `mediaId` and `mediaUrl` fields of the result.
+
+## How long-running AI jobs work
+
+Image, video and avatar generation run in the background in Postzee.
+
+- With **Wait for Completion** on (the default), the node waits and returns the finished media. It checks the status with a growing interval (for images: after 15 s, then 22 s, 34 s, up to one check per minute) and respects the `Retry-After` header when the API asks it to slow down. If the job is still running after **Max Wait**, the node returns the last status with `waitTimedOut: true`. The job keeps running and you can pick it up with **Job > Get Status**.
+- With it off, the node returns the `jobId` right away.
+
+Generation requests spend credits. The node never repeats them on its own; if you enable n8n's **Retry On Fail** on a generation node, each retry can start a new paid job.
+
+## Examples
+
+### Generate an image and post it to Instagram
+
+1. **Postzee** - Image > Generate: model `Nano Banana 2`, prompt `A cozy coffee shop at sunrise, warm light`, aspect ratio `4:5`, Wait for Completion on.
+2. **Postzee** - Post > Create: platform `Instagram (Facebook Business)`, your channel, content `Good morning!`, media ID `{{ $json.mediaId }}`, media URL `{{ $json.mediaUrl }}`.
+
+### Upload a file from a URL and schedule it on LinkedIn
+
+1. **HTTP Request**: download the image (response format: file).
+2. **Postzee** - Media > Upload: input binary field `data`.
+3. **Postzee** - Post > Create: platform `LinkedIn`, Publish `At a Date`, media ID `{{ $json.id }}`, media URL `{{ $json.path }}`.
+
+### Check credits before a batch
+
+1. **Postzee** - Account > Get Credits.
+2. **If**: continue only when the balance is high enough for the batch.
+
+## Errors
+
+Errors are shown with a clear message and the HTTP status:
+
+| Status | Meaning                                                                                                                                                                                   |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | A parameter is not valid. Model limits (duration, resolution, aspect ratio) are listed in the message. Not enough credits also returns 400 with the message "Not enough Postzee credits". |
+| 401    | The API key is wrong, or the team has no active subscription.                                                                                                                             |
+| 402    | A plan limit was reached (for example posts per month).                                                                                                                                   |
+| 404    | The ID does not exist or belongs to another team.                                                                                                                                         |
+| 429    | Too many requests. Wait and try again; the job poller waits on its own.                                                                                                                   |
+| 5xx    | Postzee is temporarily unavailable.                                                                                                                                                       |
+
+With **Continue On Fail** enabled, failed items are returned with an `error` field instead of stopping the workflow.
 
 ## Compatibility
 
-- Requires n8n version 0.199.0 or higher
-- Node.js 20.15 or higher
+- Tested with n8n 2.47. Requires n8n 1.90 or later.
+- Version 2 of the node (resources and operations) is the default. Workflows created with earlier versions of this package keep using version 1 unchanged.
 
 ## Resources
 
-* [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
-* [Postzee Website](https://postzee.app)
-* [Postzee Dashboard](https://postzee.app)
+- [Postzee](https://postzee.app)
+- [Postzee API documentation](https://docs.postzee.app)
+- [n8n community nodes documentation](https://docs.n8n.io/integrations/#community-nodes)
 
 ## Support
 
-For issues or questions:
-- Create an issue in this repository
-- Contact Postzee support at contato@postzee.app
+Open an issue in the [GitHub repository](https://github.com/lucasfreitas/postzee-n8n/issues) or write to contato@postzee.app.
 
 ## License
 

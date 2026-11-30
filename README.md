@@ -164,7 +164,7 @@ Threads and Google Business Profile are coming soon (they cannot be connected in
 
 You need to obtain an API key from your Postzee account:
 
-1. Log in to your [Postzee account](https://app.postzee.app)
+1. Log in to your [Postzee account](https://postzee.app)
 2. Go to **Settings → API**
 3. Generate a new API key
 4. Copy and paste it into the n8n credential configuration
@@ -178,7 +178,7 @@ You need to obtain an API key from your Postzee account:
 
 * [n8n community nodes documentation](https://docs.n8n.io/integrations/community-nodes/)
 * [Postzee Website](https://postzee.app)
-* [Postzee Dashboard](https://app.postzee.app)
+* [Postzee Dashboard](https://postzee.app)
 
 ## Support
 

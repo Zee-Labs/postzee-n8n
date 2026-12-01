@@ -1,73 +1,74 @@
 {
-	"name": "n8n-nodes-postzee",
-	"version": "3.0.0",
-	"description": "n8n node for Postzee: publish and schedule social media posts on 25+ networks and generate AI images, videos and avatar videos.",
-	"keywords": [
-		"n8n-community-node-package",
-		"n8n",
-		"postzee",
-		"social media",
-		"scheduling",
-		"ai image generation",
-		"ai video generation",
-		"instagram",
-		"linkedin",
-		"tiktok",
-		"youtube"
-	],
-	"license": "MIT",
-	"homepage": "https://postzee.app",
-	"bugs": {
-		"url": "https://github.com/lucasfreitas/postzee-n8n/issues"
-	},
-	"author": {
-		"name": "Postzee",
-		"email": "contato@postzee.app"
-	},
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/lucasfreitas/postzee-n8n.git"
-	},
-	"engines": {
-		"node": ">=20.15"
-	},
-	"scripts": {
-		"build": "n8n-node build",
-		"build:watch": "tsc --watch",
-		"dev": "n8n-node dev",
-		"lint": "n8n-node lint",
-		"lint:fix": "n8n-node lint --fix",
-		"format": "prettier nodes credentials test --write",
-		"test": "tsc -p tsconfig.test.json && vitest run",
-		"release": "n8n-node release",
-		"prepublishOnly": "n8n-node prerelease"
-	},
-	"files": [
-		"dist"
-	],
-	"n8n": {
-		"n8nNodesApiVersion": 1,
-		"strict": true,
-		"credentials": [
-			"dist/credentials/PostzeeApi.credentials.js"
-		],
-		"nodes": [
-			"dist/nodes/Postzee/Postzee.node.js"
-		]
-	},
-	"devDependencies": {
-		"@n8n/node-cli": "0.57.3",
-		"@types/node": "20.19.25",
-		"eslint": "9.29.0",
-		"n8n-workflow": "2.47.2",
-		"prettier": "3.8.3",
-		"release-it": "20.2.0",
-		"rimraf": "6.0.1",
-		"typescript": "5.9.3",
-		"vitest": "4.1.12"
-	},
-	"peerDependencies": {
-		"n8n-workflow": "*"
-	},
-	"packageManager": "pnpm@10.6.1+sha512.40ee09af407fa9fbb5fbfb8e1cb40fbb74c0af0c3e10e9224d7b53c7658528615b2c92450e74cfad91e3a2dcafe3ce4050d80bda71d757756d2ce2b66213e9a3"
+  "name": "n8n-nodes-postzee",
+  "version": "3.0.0",
+  "description": "n8n node for Postzee: publish and schedule social media posts on 25+ networks and generate AI images, videos and avatar videos.",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "postzee",
+    "social media",
+    "scheduling",
+    "ai image generation",
+    "ai video generation",
+    "instagram",
+    "linkedin",
+    "tiktok",
+    "youtube"
+  ],
+  "license": "MIT",
+  "homepage": "https://postzee.app",
+  "bugs": {
+    "url": "https://github.com/lucasfreitas/postzee-n8n/issues"
+  },
+  "author": {
+    "name": "Zee Labs LLC",
+    "email": "support@postzee.app",
+    "url": "https://postzee.app"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasfreitas/postzee-n8n.git"
+  },
+  "engines": {
+    "node": ">=20.15"
+  },
+  "scripts": {
+    "build": "n8n-node build",
+    "build:watch": "tsc --watch",
+    "dev": "n8n-node dev",
+    "lint": "n8n-node lint",
+    "lint:fix": "n8n-node lint --fix",
+    "format": "prettier nodes credentials test --write",
+    "test": "tsc -p tsconfig.test.json && vitest run",
+    "release": "n8n-node release",
+    "prepublishOnly": "n8n-node prerelease"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [
+      "dist/credentials/PostzeeApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Postzee/Postzee.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@n8n/node-cli": "0.57.3",
+    "@types/node": "20.19.25",
+    "eslint": "9.29.0",
+    "n8n-workflow": "2.47.2",
+    "prettier": "3.8.3",
+    "release-it": "20.2.0",
+    "rimraf": "6.0.1",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "packageManager": "pnpm@10.6.1+sha512.40ee09af407fa9fbb5fbfb8e1cb40fbb74c0af0c3e10e9224d7b53c7658528615b2c92450e74cfad91e3a2dcafe3ce4050d80bda71d757756d2ce2b66213e9a3"
 }

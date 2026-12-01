@@ -89,6 +89,20 @@ function parseJsonOption(this: Ctx, value: unknown, label: string, i: number): I
 	throw new NodeOperationError(this.getNode(), `${label} must be a JSON object`, { itemIndex: i });
 }
 
+/** Value of a resource locator ("From list" or "By ID"), or of a plain string from older workflows. */
+export function locatorValue(value: unknown): string {
+	if (value && typeof value === 'object' && 'value' in (value as IDataObject)) {
+		const inner = (value as IDataObject).value;
+		return inner === undefined || inner === null ? '' : String(inner).trim();
+	}
+	return value === undefined || value === null ? '' : String(value).trim();
+}
+
+function readLocator(this: Ctx, name: string, label: string, i: number): string {
+	const value = this.getNodeParameter(name, i, '', { extractValue: true }) as unknown;
+	return requireText.call(this, locatorValue(value), label, i);
+}
+
 /** Reads a dateTime parameter (string or Luxon DateTime from an expression). */
 function readDate(this: Ctx, name: string, i: number): string {
 	const raw = this.getNodeParameter(name, i, '') as unknown;
@@ -164,12 +178,7 @@ async function waitForJob(
 
 async function postCreate(this: Ctx, i: number): Promise<IDataObject[]> {
 	const platform = this.getNodeParameter('platform', i) as string;
-	const channelId = requireText.call(
-		this,
-		this.getNodeParameter('channelId', i) as string,
-		'Channel',
-		i,
-	);
+	const channelId = readLocator.call(this, 'channelId', 'Channel', i);
 	const postType = this.getNodeParameter('postType', i) as 'now' | 'schedule' | 'draft';
 	const content = this.getNodeParameter('content', i, '') as string;
 	const mediaParam = this.getNodeParameter('media', i, {}) as IDataObject;
@@ -266,7 +275,7 @@ async function postAction(this: Ctx, operation: string, i: number): Promise<IDat
 			itemIndex: i,
 		});
 		const result = toObjects(response)[0];
-		return [{ success: true, postId: decodeURIComponent(postId), ...result }];
+		return [{ ...result, success: true, deleted: true, postId: decodeURIComponent(postId) }];
 	}
 	throw new NodeOperationError(this.getNode(), `Unknown post operation "${operation}"`, {
 		itemIndex: i,
@@ -290,9 +299,7 @@ async function channelAction(this: Ctx, operation: string, i: number): Promise<I
 		}
 		return limitResults.call(this, channels, i);
 	}
-	const channelId = pathSegment(
-		requireText.call(this, this.getNodeParameter('channelId', i) as string, 'Channel', i),
-	);
+	const channelId = pathSegment(readLocator.call(this, 'channelId', 'Channel', i));
 	if (operation === 'get') {
 		return toObjects(
 			await postzeeApiRequest.call(this, 'GET', `/channels/${channelId}`, { itemIndex: i }),
@@ -405,7 +412,8 @@ async function imageGenerate(this: Ctx, i: number): Promise<IDataObject[]> {
 		Math.max(Math.round(this.getNodeParameter('quantity', i, 1) as number), 1),
 		4,
 	);
-	const options = this.getNodeParameter('options', i, {}) as IDataObject;
+	const options = { ...(this.getNodeParameter('options', i, {}) as IDataObject) };
+	if (options.avatarId !== undefined) options.avatarId = locatorValue(options.avatarId);
 	const wait = this.getNodeParameter('waitForCompletion', i, true) as boolean;
 
 	if (
@@ -496,6 +504,15 @@ export function buildAvatarVideoRequest(
 	return body;
 }
 
+/** Type of a HeyGen avatar ("avatar" or "talking_photo"), from the team's HeyGen list. */
+async function detectHeygenAvatarType(this: Ctx, avatarId: string, i: number): Promise<string> {
+	const avatars = await postzeeApiRequest.call(this, 'GET', '/heygen-avatars', { itemIndex: i });
+	const found = (Array.isArray(avatars) ? (avatars as IDataObject[]) : []).find(
+		(avatar) => avatar.avatar_id === avatarId,
+	);
+	return found?.type === 'talking_photo' ? 'talking_photo' : 'avatar';
+}
+
 async function videoAction(this: Ctx, operation: string, i: number): Promise<IDataObject[]> {
 	let job: IDataObject;
 	if (operation === 'generate') {
@@ -516,11 +533,24 @@ async function videoAction(this: Ctx, operation: string, i: number): Promise<IDa
 			itemIndex: i,
 		})) as IDataObject;
 	} else if (operation === 'generateAvatarVideo') {
+		const script = requireText.call(
+			this,
+			this.getNodeParameter('script', i) as string,
+			'Script',
+			i,
+			20,
+			1500,
+		);
+		const avatarId = readLocator.call(this, 'avatarId', 'Avatar', i);
+		let avatarType = this.getNodeParameter('avatarType', i, 'auto') as string;
+		if (avatarType !== 'avatar' && avatarType !== 'talking_photo') {
+			avatarType = await detectHeygenAvatarType.call(this, avatarId, i);
+		}
 		const body = buildAvatarVideoRequest(
-			requireText.call(this, this.getNodeParameter('script', i) as string, 'Script', i, 20, 1500),
-			requireText.call(this, this.getNodeParameter('avatarId', i) as string, 'Avatar', i),
-			this.getNodeParameter('avatarType', i, 'avatar') as string,
-			requireText.call(this, this.getNodeParameter('voiceId', i) as string, 'Voice', i),
+			script,
+			avatarId,
+			avatarType,
+			readLocator.call(this, 'voiceId', 'Voice', i),
 			this.getNodeParameter('avatarVideoOptions', i, {}) as IDataObject,
 		);
 		job = (await postzeeApiRequest.call(this, 'POST', '/generate-heygen-video', {
@@ -671,9 +701,7 @@ async function avatarAction(this: Ctx, operation: string, i: number): Promise<ID
 		return Number.isFinite(limit) ? results.slice(0, limit) : results;
 	}
 
-	const avatarId = pathSegment(
-		requireText.call(this, this.getNodeParameter('avatarId', i) as string, 'Avatar ID', i),
-	);
+	const avatarId = pathSegment(readLocator.call(this, 'avatarId', 'Avatar', i));
 	if (operation === 'get') {
 		return toObjects(
 			await postzeeApiRequest.call(this, 'GET', `/avatars/${avatarId}`, { itemIndex: i }),
@@ -696,7 +724,7 @@ async function avatarAction(this: Ctx, operation: string, i: number): Promise<ID
 	}
 	if (operation === 'delete') {
 		await postzeeApiRequest.call(this, 'DELETE', `/avatars/${avatarId}`, { itemIndex: i });
-		return [{ success: true, id: decodeURIComponent(avatarId) }];
+		return [{ success: true, deleted: true, id: decodeURIComponent(avatarId) }];
 	}
 	throw new NodeOperationError(this.getNode(), `Unknown avatar operation "${operation}"`, {
 		itemIndex: i,

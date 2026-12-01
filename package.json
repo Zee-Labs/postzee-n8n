@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-postzee",
-	"version": "3.0.1",
+	"version": "3.1.0",
 	"description": "n8n node for Postzee: publish and schedule social media posts on 25+ networks and generate AI images, videos and avatar videos.",
 	"keywords": [
 		"n8n-community-node-package",

@@ -12,7 +12,7 @@ import { NodeConnectionTypes } from 'n8n-workflow';
 
 import { postzeeApiRequest } from './shared/transport';
 import { executeV1, v1LoadOptions, v1Properties } from './v1/PostzeeV1';
-import { executeV2, v2LoadOptions, v2Properties } from './v2/PostzeeV2';
+import { executeV2, v2ListSearch, v2LoadOptions, v2Properties } from './v2/PostzeeV2';
 
 /** Shows a parameter only on nodes of the given version. */
 function forVersion(properties: INodeProperties[], version: number): INodeProperties[] {
@@ -34,8 +34,9 @@ export class Postzee implements INodeType {
 		version: [1, 2],
 		defaultVersion: 2,
 		subtitle:
-			'={{ $parameter["resource"] ? $parameter["resource"] + ": " + $parameter["operation"] : $parameter["operation"] }}',
-		description: 'Publish social media posts and generate AI images and videos with Postzee',
+			'={{ $parameter["resource"] ? $parameter["operation"] + ": " + $parameter["resource"] : $parameter["operation"] }}',
+		description:
+			'Publish and schedule social media posts and generate AI images, videos and avatar videos with Postzee',
 		defaults: {
 			name: 'Postzee',
 		},
@@ -52,6 +53,7 @@ export class Postzee implements INodeType {
 	};
 
 	methods = {
+		listSearch: v2ListSearch,
 		loadOptions: {
 			...v1LoadOptions,
 			...v2LoadOptions,

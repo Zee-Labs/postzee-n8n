@@ -35,20 +35,24 @@ n8n checks the key when you save the credential. The key is sent in the `Authori
 
 ## Operations
 
-| Resource     | Operations                                                                                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Post**     | Create (publish now, schedule or save as draft), Get (publication status and link), Get Many (by date range and customer), Delete, Get Instagram Trial Reel Results |
-| **Channel**  | Get, Get Many, Get Next Free Slot                                                                                                                                   |
-| **Customer** | Get Many                                                                                                                                                            |
-| **Media**    | Upload (JPG, PNG, WEBP, GIF up to 25 MB; MP4, MOV, WEBM up to 500 MB)                                                                                               |
-| **Image**    | Generate (any Postzee image model, 1 to 4 images, reference images, AI avatar or influencer identity)                                                               |
-| **Video**    | Generate (text-to-video and image-to-video models), Generate Avatar Video (HeyGen account connected to your Postzee team)                                           |
-| **Job**      | Get Status, Wait for Completion                                                                                                                                     |
-| **Avatar**   | Create, Estimate Cost, Get, Get Many, Rename, Delete                                                                                                                |
-| **Account**  | Get Credits                                                                                                                                                         |
-| **Prompt**   | Enhance (turn a short idea into a detailed image or video prompt)                                                                                                   |
+| Resource     | Operations                                                                                                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Post**     | Create (publish now, schedule or save as draft), Get (publication status and link), Get Many (by date range and customer), Delete, Get Trial Reel Results (Instagram) |
+| **Channel**  | Get, Get Many, Get Next Free Slot                                                                                                                                     |
+| **Customer** | Get Many                                                                                                                                                              |
+| **Media**    | Upload (JPG, PNG, WEBP, GIF up to 25 MB; MP4, MOV, WEBM up to 500 MB)                                                                                                 |
+| **Image**    | Generate (any Postzee image model, 1 to 4 images, reference images, AI avatar or influencer identity)                                                                 |
+| **Video**    | Generate (text-to-video and image-to-video models), Generate Avatar Video (HeyGen account connected to your Postzee team)                                             |
+| **Job**      | Get Status, Wait for Completion                                                                                                                                       |
+| **Avatar**   | Create, Estimate Cost, Get, Get Many, Rename, Delete                                                                                                                  |
+| **Account**  | Get Credits                                                                                                                                                           |
+| **Prompt**   | Enhance (turn a short idea into a detailed image or video prompt)                                                                                                     |
 
 The image and video model lists are loaded from Postzee, so new models appear in the node without an update.
+
+When you add the node from the nodes panel, pick an action (for example **Create a post**, **Generate an image** or **Get credits**): the node is named after it, so a workflow with several Postzee steps reads clearly without renaming them.
+
+Channels, AI avatars, HeyGen avatars and HeyGen voices are chosen with a searchable **From List** picker, or **By ID** (also with an expression). In **Generate Avatar Video**, **Avatar Type** detects automatically whether the HeyGen avatar is an avatar or a photo avatar.
 
 ### Create Post
 
@@ -110,6 +114,7 @@ With **Continue On Fail** enabled, failed items are returned with an `error` fie
 
 - Tested with n8n 2.47. Requires n8n 1.90 or later.
 - Version 2 of the node (resources and operations) is the default. Workflows created with earlier versions of this package keep using version 1 unchanged.
+- Nodes added with version 0.x of this package (node version 1) keep their names. To get action-based names, add the steps again from the nodes panel.
 
 ## Resources
 

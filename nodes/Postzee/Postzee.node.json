@@ -3,6 +3,22 @@
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
 	"categories": ["Marketing & Content"],
+	"alias": [
+		"social media",
+		"schedule post",
+		"publish post",
+		"instagram",
+		"tiktok",
+		"linkedin",
+		"youtube",
+		"x",
+		"twitter",
+		"facebook",
+		"ai image",
+		"ai video",
+		"avatar video",
+		"heygen"
+	],
 	"resources": {
 		"credentialDocumentation": [
 			{

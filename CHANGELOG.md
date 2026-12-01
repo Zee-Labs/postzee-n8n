@@ -1,5 +1,24 @@
 # Changelog - Postzee n8n Node
 
+## [3.1.0] - 2026-12-01
+
+### Added
+
+- Searchable **From List / By ID** pickers (resource locators) for channels (Post > Create, Channel > Get and Get Next Free Slot), AI avatars (Avatar > Get, Rename, Delete and the avatar option of Image > Generate, searched by name with paging), HeyGen avatars and HeyGen voices (searched by name, language or gender).
+- **Avatar Type > Detect Automatically** (new default) in Video > Generate Avatar Video: the node looks up whether the chosen HeyGen avatar is an avatar or a photo avatar.
+- **Prompt > Enhance**: the Target Model option lists image or video models, following the "For" choice.
+- The credential test explains a rejected key or a missing subscription.
+- Node aliases (social media, Instagram, TikTok, AI image, AI video, HeyGen...) so the node is easier to find in the nodes panel.
+
+### Changed
+
+- Shorter action names, which also name new nodes: "Get credits", "Get job status", "Wait for a job", "Estimate avatar cost", "Get the next free slot for a channel", "Get trial reel results of a post". Existing nodes keep their names.
+- Node subtitle shows "operation: resource" (for example "create: post").
+- Delete operations also return `deleted: true`.
+- Channel lists show the platform name ("Acme Store (Instagram (Facebook Business), Acme)") and are sorted by name.
+
+Workflows saved with 3.0.x keep working: channel, avatar and voice IDs saved as plain text are still read.
+
 ## [3.0.1] - 2026-12-01
 
 ### Changed

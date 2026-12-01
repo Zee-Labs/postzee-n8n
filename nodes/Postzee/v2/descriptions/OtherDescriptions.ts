@@ -18,6 +18,38 @@ const ASPECT_RATIOS = [
 	{ name: '21:9 (Ultra Wide)', value: '21:9' },
 ];
 
+/** A picker with "From list" (searchable) and "By ID" modes. */
+export function locator(
+	displayName: string,
+	name: string,
+	searchListMethod: string,
+	options: Partial<INodeProperties> & { idPlaceholder?: string; searchable?: boolean } = {},
+): INodeProperties {
+	const { idPlaceholder, searchable = true, ...rest } = options;
+	return {
+		displayName,
+		name,
+		type: 'resourceLocator',
+		default: { mode: 'list', value: '' },
+		required: true,
+		modes: [
+			{
+				displayName: 'From List',
+				name: 'list',
+				type: 'list',
+				typeOptions: { searchListMethod, searchable },
+			},
+			{
+				displayName: 'By ID',
+				name: 'id',
+				type: 'string',
+				placeholder: idPlaceholder ?? 'e.g. cm4abc123def456',
+			},
+		],
+		...rest,
+	};
+}
+
 const waitFields = (
 	resource: string,
 	operation: string,
@@ -63,14 +95,14 @@ export const channelOperations: INodeProperties[] = [
 			{
 				name: 'Get Many',
 				value: 'getAll',
-				description: 'Get the connected social channels',
+				description: 'Retrieve a list of connected social channels',
 				action: 'Get many channels',
 			},
 			{
 				name: 'Get Next Free Slot',
 				value: 'getFreeSlot',
 				description: 'Get the next free time to post on a channel',
-				action: 'Get the next free slot of a channel',
+				action: 'Get the next free slot for a channel',
 			},
 		],
 		default: 'getAll',
@@ -78,17 +110,10 @@ export const channelOperations: INodeProperties[] = [
 ];
 
 export const channelFields: INodeProperties[] = [
-	{
-		displayName: 'Channel Name or ID',
-		name: 'channelId',
-		type: 'options',
-		typeOptions: { loadOptionsMethod: 'getAllChannels' },
-		default: '',
-		required: true,
+	locator('Channel', 'channelId', 'searchChannels', {
 		displayOptions: show('channel', ['get', 'getFreeSlot']),
-		description:
-			'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
-	},
+		description: 'Connected social channel',
+	}),
 	{
 		displayName: 'Return All',
 		name: 'returnAll',
@@ -147,7 +172,7 @@ export const customerOperations: INodeProperties[] = [
 			{
 				name: 'Get Many',
 				value: 'getAll',
-				description: 'Get the customers that group your channels',
+				description: 'Retrieve a list of customers that group your channels',
 				action: 'Get many customers',
 			},
 		],
@@ -310,12 +335,10 @@ export const imageFields: INodeProperties[] = [
 					'Which avatar pictures to use as reference. Leave empty to let Postzee pick them from the prompt.',
 			},
 			{
-				displayName: 'Avatar ID',
-				name: 'avatarId',
-				type: 'string',
-				default: '',
-				description:
-					'Keep the same character in every image: ID of a Postzee AI avatar (see Avatar > Get Many)',
+				...locator('Avatar', 'avatarId', 'searchAvatars', {
+					description: 'Keep the same character in every image: one of your Postzee AI avatars',
+				}),
+				required: false,
 			},
 			{
 				displayName: 'Influencer (LoRA) ID',
@@ -550,40 +573,34 @@ export const videoFields: INodeProperties[] = [
 		default: '',
 		displayOptions: show('video', ['generateAvatarVideo']),
 	},
-	{
-		displayName: 'Avatar Name or ID',
-		name: 'avatarId',
-		type: 'options',
-		typeOptions: { loadOptionsMethod: 'getHeygenAvatars' },
-		default: '',
-		required: true,
+	locator('Avatar', 'avatarId', 'searchHeygenAvatars', {
 		displayOptions: show('video', ['generateAvatarVideo']),
 		description:
-			'HeyGen avatar look. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
-	},
+			'HeyGen avatar look. The list shows whether each one is an avatar or a photo avatar.',
+		idPlaceholder: 'e.g. Abigail_expressive_2024112501',
+	}),
 	{
 		displayName: 'Avatar Type',
 		name: 'avatarType',
 		type: 'options',
 		options: [
+			{
+				name: 'Detect Automatically',
+				value: 'auto',
+				description: 'Look up the type of the chosen avatar in HeyGen',
+			},
 			{ name: 'Avatar', value: 'avatar' },
 			{ name: 'Photo Avatar (Talking Photo)', value: 'talking_photo' },
 		],
-		default: 'avatar',
+		default: 'auto',
 		displayOptions: show('video', ['generateAvatarVideo']),
-		description: 'Must match the chosen avatar. The list shows the type next to each name.',
+		description: 'Must match the chosen avatar',
 	},
-	{
-		displayName: 'Voice Name or ID',
-		name: 'voiceId',
-		type: 'options',
-		typeOptions: { loadOptionsMethod: 'getHeygenVoices' },
-		default: '',
-		required: true,
+	locator('Voice', 'voiceId', 'searchHeygenVoices', {
 		displayOptions: show('video', ['generateAvatarVideo']),
-		description:
-			'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
-	},
+		description: 'HeyGen voice. Search by name, language or gender.',
+		idPlaceholder: 'e.g. 1bd001e7e50f421d891986aad5158bc8',
+	}),
 	{
 		displayName: 'Script',
 		name: 'script',
@@ -662,13 +679,13 @@ export const jobOperations: INodeProperties[] = [
 				name: 'Get Status',
 				value: 'get',
 				description: 'Get the status of an AI generation and its media when finished',
-				action: 'Get the status of a job',
+				action: 'Get job status',
 			},
 			{
 				name: 'Wait for Completion',
 				value: 'wait',
 				description: 'Wait until an AI generation finishes and return its media',
-				action: 'Wait for a job to finish',
+				action: 'Wait for a job',
 			},
 		],
 		default: 'get',
@@ -735,7 +752,7 @@ export const avatarOperations: INodeProperties[] = [
 				name: 'Estimate Cost',
 				value: 'estimate',
 				description: 'Get the credits an avatar would cost, without creating it',
-				action: 'Estimate the cost of an avatar',
+				action: 'Estimate avatar cost',
 			},
 			{
 				name: 'Get',
@@ -746,7 +763,7 @@ export const avatarOperations: INodeProperties[] = [
 			{
 				name: 'Get Many',
 				value: 'getAll',
-				description: 'Get your avatars or the public catalog',
+				description: 'Retrieve a list of your avatars or of the public catalog',
 				action: 'Get many avatars',
 			},
 			{
@@ -786,14 +803,10 @@ const avatarStyleFields = (operations: string[]): INodeProperties[] => [
 ];
 
 export const avatarFields: INodeProperties[] = [
-	{
-		displayName: 'Avatar ID',
-		name: 'avatarId',
-		type: 'string',
-		default: '',
-		required: true,
+	locator('Avatar', 'avatarId', 'searchAvatars', {
 		displayOptions: show('avatar', ['get', 'delete', 'rename']),
-	},
+		description: 'One of your Postzee AI avatars. Public catalog avatars can be read by ID.',
+	}),
 	{
 		displayName: 'Name',
 		name: 'name',
@@ -1122,7 +1135,7 @@ export const accountOperations: INodeProperties[] = [
 				name: 'Get Credits',
 				value: 'getCredits',
 				description: 'Get the credit balance of the team',
-				action: 'Get the credit balance',
+				action: 'Get credits',
 			},
 		],
 		default: 'getCredits',
@@ -1181,11 +1194,13 @@ export const promptFields: INodeProperties[] = [
 		displayOptions: show('prompt', ['enhance']),
 		options: [
 			{
-				displayName: 'Target Model',
+				displayName: 'Target Model Name or ID',
 				name: 'model',
-				type: 'string',
+				type: 'options',
+				typeOptions: { loadOptionsMethod: 'getPromptModels', loadOptionsDependsOn: ['mediaType'] },
 				default: '',
-				description: 'Model ID the prompt is written for (tunes the wording)',
+				description:
+					'Model the prompt is written for (tunes the wording). Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
 			},
 			{
 				displayName: 'Style Preferences',

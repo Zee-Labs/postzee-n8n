@@ -1,5 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { PLATFORMS } from '../../shared/posts';
+import { locator } from './OtherDescriptions';
 
 const showFor = (operation: string[], extra: Record<string, unknown[]> = {}) => ({
 	show: { resource: ['post'], operation, ...extra },
@@ -34,16 +35,16 @@ export const postOperations: INodeProperties[] = [
 				action: 'Get a post',
 			},
 			{
-				name: 'Get Instagram Trial Reel Results',
-				value: 'getTrialResults',
-				description: 'Get views, reach and engagement of an Instagram Trial Reel over time',
-				action: 'Get instagram trial reel results',
-			},
-			{
 				name: 'Get Many',
 				value: 'getAll',
-				description: 'Get the posts planned or published in a date range',
+				description: 'Retrieve a list of posts planned or published in a date range',
 				action: 'Get many posts',
+			},
+			{
+				name: 'Get Trial Reel Results',
+				value: 'getTrialResults',
+				description: 'Get views, reach and engagement of an Instagram Trial Reel over time',
+				action: 'Get trial reel results of a post',
 			},
 		],
 		default: 'create',
@@ -61,20 +62,12 @@ const createFields: INodeProperties[] = [
 		displayOptions: showFor(['create']),
 		description: 'Social network of the channel to post on',
 	},
-	{
-		displayName: 'Channel Name or ID',
-		name: 'channelId',
-		type: 'options',
-		typeOptions: {
-			loadOptionsMethod: 'getChannelsForPlatform',
-			loadOptionsDependsOn: ['platform'],
-		},
-		default: '',
-		required: true,
+	locator('Channel', 'channelId', 'searchChannelsForPlatform', {
 		displayOptions: showFor(['create']),
 		description:
-			'Connected channel to post on. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
-	},
+			'Connected channel to post on. The list shows the channels of the chosen platform.',
+		typeOptions: { loadOptionsDependsOn: ['platform'] },
+	}),
 	{
 		displayName: 'Publish',
 		name: 'postType',

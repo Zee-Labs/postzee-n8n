@@ -42,5 +42,15 @@ export class PostzeeApi implements ICredentialType {
 			url: '/is-connected',
 			method: 'GET',
 		},
+		rules: [
+			{
+				type: 'responseCode',
+				properties: {
+					value: 401,
+					message:
+						'Postzee rejected the key, or the team has no active subscription. Check the key under Settings > Public API.',
+				},
+			},
+		],
 	};
 }

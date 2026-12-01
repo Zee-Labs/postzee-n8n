@@ -4,6 +4,7 @@ import { NodeOperationError } from 'n8n-workflow';
 import {
 	buildCreatePostBody,
 	buildPlatformSettings,
+	isPostableMediaPath,
 	splitList,
 	toMediaList,
 	toUtcIso,
@@ -41,6 +42,48 @@ function toObjects(value: unknown): IDataObject[] {
 	if (value === undefined || value === null || value === '') return [{ success: true }];
 	if (typeof value === 'object') return [value as IDataObject];
 	return [{ result: value as string | number | boolean }];
+}
+
+/** Whether to simplify the answer: only nodes of version 2.1 or later have the switch. */
+function wantsSimplify(this: Ctx, i: number): boolean {
+	if (this.getNode().typeVersion < 2.1) return false;
+	return this.getNodeParameter('simplify', i, true) === true;
+}
+
+/** The fields of a post most workflows need, flat. */
+export function simplifyPost(post: IDataObject): IDataObject {
+	const channel = (post.channel ?? {}) as IDataObject;
+	return {
+		id: post.id,
+		state: post.state,
+		publishDate: post.publishDate,
+		content: post.content,
+		releaseURL: post.releaseURL ?? null,
+		errorMessage: post.errorMessage ?? null,
+		group: post.group,
+		channelId: channel.id ?? null,
+		channelName: channel.name ?? null,
+		platform: channel.platform ?? null,
+	};
+}
+
+/** The fields of an avatar most workflows need, with the picture URLs as a flat list. */
+export function simplifyAvatar(avatar: IDataObject): IDataObject {
+	const images = Array.isArray(avatar.images) ? (avatar.images as IDataObject[]) : [];
+	return {
+		id: avatar.id,
+		name: avatar.name,
+		status: avatar.status,
+		renderStyle: avatar.renderStyle,
+		gender: avatar.gender ?? null,
+		ageRange: avatar.ageRange ?? null,
+		aspectRatio: avatar.aspectRatio,
+		coverUrl: avatar.coverUrl ?? null,
+		imageUrls: images
+			.map((image) => image.url)
+			.filter((url): url is string => typeof url === 'string' && url !== ''),
+		createdAt: avatar.createdAt,
+	};
 }
 
 function limitResults(this: Ctx, list: IDataObject[], i: number): IDataObject[] {
@@ -157,10 +200,14 @@ async function waitForJob(
 
 	if (result.finished && isJobFailed(result.status)) {
 		const reason = result.status.error ? String(result.status.error) : 'unknown reason';
-		throw new NodeOperationError(this.getNode(), `The generation failed: ${reason}`, {
-			itemIndex: i,
-			description: `Job ID: ${jobId}. Credits of failed generations are returned to the team by Postzee.`,
-		});
+		throw new NodeOperationError(
+			this.getNode(),
+			`Postzee could not finish the generation: ${reason}`,
+			{
+				itemIndex: i,
+				description: `Job ID: ${jobId}. Postzee returns the credits of generations it could not finish. Check the prompt and options, then run the node again.`,
+			},
+		);
 	}
 
 	const status = withMediaShortcuts(result.status);
@@ -215,6 +262,21 @@ async function postCreate(this: Ctx, i: number): Promise<IDataObject[]> {
 		}
 	}
 
+	const unsupported = entries
+		.flatMap((entry) => entry.media)
+		.find((entry) => !isPostableMediaPath(entry.path));
+	if (unsupported) {
+		throw new NodeOperationError(
+			this.getNode(),
+			`The 'Media URL' "${unsupported.path}" cannot be attached to a post`,
+			{
+				itemIndex: i,
+				description:
+					'Posts accept media URLs ending in .png, .jpg, .jpeg, .gif or .mp4 (lowercase, nothing after the extension). Convert WEBP, MOV or WEBM files to one of these formats before Media > Upload.',
+			},
+		);
+	}
+
 	const settings = {
 		...buildPlatformSettings(platform, (name, fallback) =>
 			this.getNodeParameter(name, i, fallback),
@@ -250,7 +312,8 @@ async function postGetAll(this: Ctx, i: number): Promise<IDataObject[]> {
 		itemIndex: i,
 	})) as IDataObject;
 	const posts = Array.isArray(response?.posts) ? (response.posts as IDataObject[]) : [];
-	return limitResults.call(this, posts, i);
+	const limited = limitResults.call(this, posts, i);
+	return wantsSimplify.call(this, i) ? limited.map(simplifyPost) : limited;
 }
 
 async function postAction(this: Ctx, operation: string, i: number): Promise<IDataObject[]> {
@@ -504,9 +567,18 @@ export function buildAvatarVideoRequest(
 	return body;
 }
 
-/** Type of a HeyGen avatar ("avatar" or "talking_photo"), from the team's HeyGen list. */
+/**
+ * Type of a HeyGen avatar ("avatar" or "talking_photo"), from the team's
+ * HeyGen list. Falls back to "avatar" (the 3.0 default) when the list cannot
+ * be read, so the lookup never blocks a generation that worked before.
+ */
 async function detectHeygenAvatarType(this: Ctx, avatarId: string, i: number): Promise<string> {
-	const avatars = await postzeeApiRequest.call(this, 'GET', '/heygen-avatars', { itemIndex: i });
+	let avatars: unknown;
+	try {
+		avatars = await postzeeApiRequest.call(this, 'GET', '/heygen-avatars', { itemIndex: i });
+	} catch {
+		return 'avatar';
+	}
 	const found = (Array.isArray(avatars) ? (avatars as IDataObject[]) : []).find(
 		(avatar) => avatar.avatar_id === avatarId,
 	);
@@ -698,14 +770,16 @@ async function avatarAction(this: Ctx, operation: string, i: number): Promise<ID
 				typeof page?.nextCursor === 'string' && page.nextCursor ? page.nextCursor : undefined;
 			if (!pageItems.length) break;
 		} while (cursor && results.length < limit);
-		return Number.isFinite(limit) ? results.slice(0, limit) : results;
+		const list = Number.isFinite(limit) ? results.slice(0, limit) : results;
+		return wantsSimplify.call(this, i) ? list.map(simplifyAvatar) : list;
 	}
 
 	const avatarId = pathSegment(readLocator.call(this, 'avatarId', 'Avatar', i));
 	if (operation === 'get') {
-		return toObjects(
+		const avatar = toObjects(
 			await postzeeApiRequest.call(this, 'GET', `/avatars/${avatarId}`, { itemIndex: i }),
 		);
+		return wantsSimplify.call(this, i) ? avatar.map(simplifyAvatar) : avatar;
 	}
 	if (operation === 'rename') {
 		const name = requireText.call(

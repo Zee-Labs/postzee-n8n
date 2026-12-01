@@ -12,7 +12,7 @@ export class PostzeeApi implements ICredentialType {
 
 	icon = { light: 'file:postzee.svg', dark: 'file:postzee.svg' } as const;
 
-	documentationUrl = 'https://docs.postzee.app';
+	documentationUrl = 'https://docs.postzee.app/integrations/n8n/setup';
 
 	properties: INodeProperties[] = [
 		{
@@ -23,7 +23,7 @@ export class PostzeeApi implements ICredentialType {
 			default: '',
 			required: true,
 			description:
-				'Your Postzee API key. Find it in Postzee under Settings > Public API (https://postzee.app).',
+				'Your Postzee API key. Find it in Postzee under Settings > API & MCP (https://postzee.app).',
 		},
 	];
 
@@ -48,7 +48,7 @@ export class PostzeeApi implements ICredentialType {
 				properties: {
 					value: 401,
 					message:
-						'Postzee rejected the key, or the team has no active subscription. Check the key under Settings > Public API.',
+						'Postzee rejected the key, or the team has no active subscription. Check the key under Settings > API & MCP.',
 				},
 			},
 		],

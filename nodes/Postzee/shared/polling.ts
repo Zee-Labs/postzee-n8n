@@ -44,6 +44,9 @@ export interface PollDependencies {
 	isCancelled?: () => boolean;
 }
 
+/** Longest single sleep while waiting, so a cancelled execution stops within seconds. */
+export const CANCEL_CHECK_MS = 5_000;
+
 /** Next gap between checks: grows by the backoff factor up to the cap. */
 export function nextInterval(current: number, options: PollOptions): number {
 	return Math.min(
@@ -71,11 +74,26 @@ export async function pollUntilFinished(
 	let checks = 0;
 	let last: IDataObject = {};
 
+	/** Sleeps for `ms`, in short slices when cancellation can be checked. Returns false when cancelled. */
+	const pause = async (ms: number): Promise<boolean> => {
+		if (!deps.isCancelled) {
+			await sleepMs(ms);
+			return true;
+		}
+		let left = ms;
+		while (left > 0) {
+			const slice = Math.min(left, CANCEL_CHECK_MS);
+			await sleepMs(slice);
+			left -= slice;
+			if (deps.isCancelled()) return false;
+		}
+		return true;
+	};
+
 	while (true) {
 		const remainingMs = deadline - now();
 		if (remainingMs <= 0) break;
-		await sleepMs(Math.min(wait * 1000, remainingMs));
-		if (deps.isCancelled?.()) break;
+		if (!(await pause(Math.min(wait * 1000, remainingMs)))) break;
 
 		checks++;
 		// Settled without try/catch so the original error (already a

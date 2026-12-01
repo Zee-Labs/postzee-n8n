@@ -22,12 +22,12 @@
 	"resources": {
 		"credentialDocumentation": [
 			{
-				"url": "https://docs.postzee.app"
+				"url": "https://docs.postzee.app/integrations/n8n/setup"
 			}
 		],
 		"primaryDocumentation": [
 			{
-				"url": "https://docs.postzee.app"
+				"url": "https://docs.postzee.app/integrations/n8n/overview"
 			}
 		]
 	}

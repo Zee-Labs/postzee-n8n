@@ -1,6 +1,6 @@
 import type { INodeProperties } from 'n8n-workflow';
 import { PLATFORMS } from '../../shared/posts';
-import { locator } from './OtherDescriptions';
+import { locator, simplifyField } from './OtherDescriptions';
 
 const showFor = (operation: string[], extra: Record<string, unknown[]> = {}) => ({
 	show: { resource: ['post'], operation, ...extra },
@@ -95,9 +95,9 @@ const createFields: INodeProperties[] = [
 		type: 'string',
 		typeOptions: { rows: 5 },
 		default: '',
-		required: true,
 		displayOptions: showFor(['create']),
-		description: 'Text of the post. HTML is accepted on platforms that support rich text.',
+		description:
+			'Text of the post. HTML is accepted on platforms that support rich text. Can be empty when the post has media.',
 	},
 	{
 		displayName: 'Media',
@@ -108,7 +108,7 @@ const createFields: INodeProperties[] = [
 		default: {},
 		displayOptions: showFor(['create']),
 		description:
-			'Images or videos for the post, from the Upload operation or a finished AI generation (ID and URL)',
+			'Images or videos for the post, from Media > Upload or a finished AI generation (ID and URL). The URL must end in .png, .jpg, .jpeg, .gif or .mp4.',
 		options: [
 			{
 				name: 'items',
@@ -150,7 +150,7 @@ const createFields: INodeProperties[] = [
 		name: 'instagramCollaborators',
 		type: 'string',
 		default: '',
-		placeholder: 'username1, username2',
+		placeholder: 'e.g. username1, username2',
 		displayOptions: createFor(['instagram', 'instagram-standalone']),
 		description: 'Usernames to invite as collaborators, separated by commas',
 	},
@@ -218,13 +218,24 @@ const createFields: INodeProperties[] = [
 		description: 'Whether to post several images as a swipeable carousel (document post)',
 	},
 
+	// ── Facebook ──
+	{
+		displayName: 'Facebook Link URL',
+		name: 'facebookUrl',
+		type: 'string',
+		default: '',
+		placeholder: 'e.g. https://example.com/article',
+		displayOptions: createFor(['facebook']),
+		description: 'Page shared with a link preview on text and image posts',
+	},
+
 	// ── X ──
 	{
 		displayName: 'X Community URL',
 		name: 'xCommunity',
 		type: 'string',
 		default: '',
-		placeholder: 'https://x.com/i/communities/1493446837214187523',
+		placeholder: 'e.g. https://x.com/i/communities/1493446837214187523',
 		displayOptions: createFor(['x']),
 		description: 'Post into an X Community instead of the timeline',
 	},
@@ -256,7 +267,7 @@ const createFields: INodeProperties[] = [
 		name: 'youtubeTags',
 		type: 'string',
 		default: '',
-		placeholder: 'marketing, tutorial',
+		placeholder: 'e.g. marketing, tutorial',
 		displayOptions: createFor(['youtube']),
 		description: 'Tags separated by commas',
 	},
@@ -447,7 +458,7 @@ const createFields: INodeProperties[] = [
 		name: 'pinterestLink',
 		type: 'string',
 		default: '',
-		placeholder: 'https://example.com',
+		placeholder: 'e.g. https://example.com',
 		displayOptions: createFor(['pinterest']),
 		description: 'Page the pin opens',
 	},
@@ -459,7 +470,7 @@ const createFields: INodeProperties[] = [
 		type: 'string',
 		default: '',
 		required: true,
-		placeholder: 'n8n',
+		placeholder: 'e.g. n8n',
 		displayOptions: createFor(['reddit']),
 		description: 'Name of the subreddit, without "r/"',
 	},
@@ -769,7 +780,7 @@ const createFields: INodeProperties[] = [
 								name: 'media',
 								type: 'string',
 								default: '',
-								placeholder: 'mediaId|https://cdn.postzee.app/file.jpg',
+								placeholder: 'e.g. mediaId|https://cdn.postzee.app/file.jpg',
 								description:
 									'Optional media for this message, as "ID|URL" pairs separated by commas',
 							},
@@ -837,6 +848,7 @@ export const postFields: INodeProperties[] = [
 		displayOptions: showFor(['getAll'], { returnAll: [false] }),
 		description: 'Max number of results to return',
 	},
+	simplifyField('post', ['getAll']),
 	{
 		displayName: 'Filters',
 		name: 'filters',

@@ -12,7 +12,7 @@ import { NodeApiError } from 'n8n-workflow';
 export const POSTZEE_API_BASE_URL = 'https://api.postzee.app/public/v1';
 export const POSTZEE_APP_URL = 'https://postzee.app';
 export const POSTZEE_BILLING_URL = 'https://postzee.app/billing';
-export const POSTZEE_DOCS_URL = 'https://docs.postzee.app';
+export const POSTZEE_DOCS_URL = 'https://docs.postzee.app/integrations/n8n/overview';
 
 /** Requests to the API never wait longer than this (uploads get more time). */
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -162,7 +162,7 @@ export function mapPostzeeError(
 		} else {
 			message = 'Postzee rejected the API key';
 			description =
-				'Check the API key in the Postzee credential. You can copy or rotate it in Postzee under Settings > Public API.';
+				'Check the API key in the Postzee credential. You can copy or rotate it in Postzee under Settings > API & MCP.';
 		}
 	} else if (statusCode === 402) {
 		message = 'Your Postzee plan limit was reached';
@@ -298,7 +298,7 @@ export async function postzeeApiRequest(
 			{ message: cause.message ?? 'Request failed', code: cause.code ?? null } as JsonObject,
 			{
 				message: 'Could not reach the Postzee API',
-				description: `${cause.message ?? 'Network error'}. Check the connection of your n8n instance to ${POSTZEE_API_BASE_URL}.`,
+				description: `${cause.message ?? 'No answer from the server'}. Check the connection of your n8n instance to ${POSTZEE_API_BASE_URL}.`,
 				itemIndex: options.itemIndex,
 			},
 		);

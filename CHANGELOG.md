@@ -17,7 +17,20 @@
 - Delete operations also return `deleted: true`.
 - Channel lists show the platform name ("Acme Store (Instagram (Facebook Business), Acme)") and are sorted by name.
 
-Workflows saved with 3.0.x keep working: channel, avatar and voice IDs saved as plain text are still read.
+- Node version **2.1** (new default) adds **Simplify** to Post > Get Many, Avatar > Get and Avatar > Get Many (on by default; about 10 flat fields such as `channelName`, `platform` and `imageUrls`). Nodes saved with version 2 keep returning the full answer.
+- Post > Create checks the media URLs before calling the API: posts accept files ending in .png, .jpg, .jpeg, .gif or .mp4 (WEBP, MOV and WEBM uploads must be converted first).
+- **Facebook Link URL** in Post > Create (Facebook Page).
+- Channel > Get Many: the Platform filter is a list of platforms.
+- Placeholders follow the n8n style ("e.g. ...").
+- The credential and node documentation links point to the n8n pages of docs.postzee.app; the API key is under Settings > API & MCP.
+- Waiting for a job stops within 5 seconds when the execution is cancelled.
+
+### Fixed
+
+- Version 1: the Facebook link URL of Create Post was no longer sent since 3.0.0. Workflows built with 2.x post the link again.
+- Avatar Type > Detect Automatically falls back to "Avatar" when the HeyGen avatar list cannot be read, instead of stopping the generation.
+
+Workflows saved with 3.0.x keep working: channel, avatar and voice IDs saved as plain text are still read. A test replays 2.x parameter sets (recorded from the 2.1.0 node) against node version 1.
 
 ## [3.0.1] - 2026-12-01
 

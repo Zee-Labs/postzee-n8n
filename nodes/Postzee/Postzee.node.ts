@@ -14,15 +14,23 @@ import { postzeeApiRequest } from './shared/transport';
 import { executeV1, v1LoadOptions, v1Properties } from './v1/PostzeeV1';
 import { executeV2, v2ListSearch, v2LoadOptions, v2Properties } from './v2/PostzeeV2';
 
-/** Shows a parameter only on nodes of the given version. */
-function forVersion(properties: INodeProperties[], version: number): INodeProperties[] {
-	return properties.map((property) => ({
-		...property,
-		displayOptions: {
-			...property.displayOptions,
-			show: { ...property.displayOptions?.show, '@version': [version] },
-		},
-	}));
+/**
+ * Shows parameters only on nodes of the given versions. A parameter that
+ * already sets its own '@version' condition (for example one added in 2.1)
+ * keeps it.
+ */
+function forVersion(properties: INodeProperties[], versions: number[]): INodeProperties[] {
+	return properties.map((property) =>
+		property.displayOptions?.show?.['@version']
+			? property
+			: {
+					...property,
+					displayOptions: {
+						...property.displayOptions,
+						show: { ...property.displayOptions?.show, '@version': versions },
+					},
+				},
+	);
 }
 
 export class Postzee implements INodeType {
@@ -31,8 +39,8 @@ export class Postzee implements INodeType {
 		name: 'postzee',
 		icon: { light: 'file:postzee.svg', dark: 'file:postzee.svg' },
 		group: ['output'],
-		version: [1, 2],
-		defaultVersion: 2,
+		version: [1, 2, 2.1],
+		defaultVersion: 2.1,
 		subtitle:
 			'={{ $parameter["resource"] ? $parameter["operation"] + ": " + $parameter["resource"] : $parameter["operation"] }}',
 		description:
@@ -49,7 +57,7 @@ export class Postzee implements INodeType {
 				required: true,
 			},
 		],
-		properties: [...forVersion(v1Properties, 1), ...forVersion(v2Properties, 2)],
+		properties: [...forVersion(v1Properties, [1]), ...forVersion(v2Properties, [2, 2.1])],
 	};
 
 	methods = {

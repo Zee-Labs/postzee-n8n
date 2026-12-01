@@ -90,6 +90,11 @@ export function buildPlatformSettings(platform: string, get: ParamGetter): IData
 		case 'linkedin-page':
 			if (bool(get, 'linkedinCarousel', false)) settings.post_as_images_carousel = true;
 			break;
+		case 'facebook': {
+			const link = str(get, 'facebookUrl');
+			if (link) settings.url = link;
+			break;
+		}
 		case 'x': {
 			const community = str(get, 'xCommunity');
 			if (community) settings.community = community;
@@ -223,6 +228,18 @@ export interface MediaReference {
 export interface ContentEntry {
 	content: string;
 	media: MediaReference[];
+}
+
+/**
+ * File endings POST /posts accepts for a media URL (checked by the API as a
+ * plain, case-sensitive "ends with"). Uploads also accept WEBP, MOV and WEBM,
+ * but those files cannot be attached to a post.
+ */
+export const POST_MEDIA_EXTENSIONS: readonly string[] = ['.png', '.jpg', '.jpeg', '.gif', '.mp4'];
+
+/** Whether a media URL can be attached to a post. */
+export function isPostableMediaPath(path: string): boolean {
+	return POST_MEDIA_EXTENSIONS.some((extension) => path.endsWith(extension));
 }
 
 /** Normalises the media list typed in the node (empty rows are skipped). */

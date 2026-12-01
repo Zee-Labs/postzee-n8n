@@ -1,0 +1,1090 @@
+[
+	{
+		"label": "createPost now linkedin",
+		"stored": {
+			"operation": "createPost",
+			"platform": "linkedin",
+			"channel": "c1",
+			"contentItems": {
+				"contentItem": [
+					{
+						"content": "Hello",
+						"image": {
+							"imageItem": [
+								{
+									"id": "m1",
+									"path": "https://cdn/a.png"
+								}
+							]
+						}
+					}
+				]
+			},
+			"linkedinCarousel": true
+		},
+		"request": {
+			"method": "POST",
+			"url": "/posts",
+			"body": {
+				"type": "now",
+				"shortLink": false,
+				"date": "<now>",
+				"tags": [],
+				"posts": [
+					{
+						"channel": {
+							"id": "c1"
+						},
+						"value": [
+							{
+								"content": "Hello",
+								"id": "",
+								"image": [
+									{
+										"id": "m1",
+										"path": "https://cdn/a.png"
+									}
+								]
+							}
+						],
+						"group": "",
+						"settings": {
+							"__type": "linkedin",
+							"post_as_images_carousel": true
+						}
+					}
+				]
+			}
+		}
+	},
+	{
+		"label": "createPost schedule x community",
+		"stored": {
+			"operation": "createPost",
+			"type": "schedule",
+			"date": "2026-12-24T12:00:00.000Z",
+			"platform": "x",
+			"channel": "c1",
+			"contentItems": {
+				"contentItem": [
+					{
+						"content": "Hello",
+						"image": {
+							"imageItem": [
+								{
+									"id": "m1",
+									"path": "https://cdn/a.png"
+								}
+							]
+						}
+					}
+				]
+			},
+			"xCommunity": "https://x.com/i/communities/1",
+			"tags": {
+				"tag": [
+					{
+						"tagName": "news"
+					}
+				]
+			},
+			"shortLink": true,
+			"group": "g1"
+		},
+		"request": {
+			"method": "POST",
+			"url": "/posts",
+			"body": {
+				"type": "schedule",
+				"shortLink": true,
+				"date": "2026-12-24T12:00:00.000Z",
+				"tags": [
+					{
+						"value": "news",
+						"label": "news"
+					}
+				],
+				"posts": [
+					{
+						"channel": {
+							"id": "c1"
+						},
+						"value": [
+							{
+								"content": "Hello",
+								"id": "",
+								"image": [
+									{
+										"id": "m1",
+										"path": "https://cdn/a.png"
+									}
+								]
+							}
+						],
+						"group": "g1",
+						"settings": {
+							"__type": "x",
+							"community": "https://x.com/i/communities/1"
+						}
+					}
+				]
+			}
+		}
+	},
+	{
+		"label": "createPost draft facebook url",
+		"stored": {
+			"operation": "createPost",
+			"type": "draft",
+			"platform": "facebook",
+			"channel": "c1",
+			"contentItems": {
+				"contentItem": [
+					{
+						"content": "Hello",
+						"image": {
+							"imageItem": [
+								{
+									"id": "m1",
+									"path": "https://cdn/a.png"
+								}
+							]
+						}
+					}
+				]
+			},
+			"facebookUrl": "https://example.com"
+		},
+		"request": {
+			"method": "POST",
+			"url": "/posts",
+			"body": {
+				"type": "draft",
+				"shortLink": false,
+				"date": "<now>",
+				"tags": [],
+				"posts": [
+					{
+						"channel": {
+							"id": "c1"
+						},
+						"value": [
+							{
+								"content": "Hello",
+								"id": "",
+								"image": [
+									{
+										"id": "m1",
+										"path": "https://cdn/a.png"
+									}
+								]
+							}
+						],
+						"group": "",
+						"settings": {
+							"__type": "facebook",
+							"url": "https://example.com"
+						}
+					}
+				]
+			}
+		}
+	},
+	{
+		"label": "createPost instagram story + collab + trial",
+		"stored": {
+			"operation": "createPost",
+			"platform": "instagram",
+			"channel": "c1",
+			"contentItems": {
+				"contentItem": [
+					{
+						"content": "Hello",
+						"image": {
+							"imageItem": [
+								{
+									"id": "m1",
+									"path": "https://cdn/a.png"
+								}
+							]
+						}
+					}
+				]
+			},
+			"instagramPostType": "story",
+			"instagramCollaborators": {
+				"collaborator": [
+					{
+						"label": "bob"
+					}
+				]
+			},
+			"instagramTrialReel": true,
+			"instagramTrialGraduation": "MANUAL"
+		},
+		"request": {
+			"method": "POST",
+			"url": "/posts",
+			"body": {
+				"type": "now",
+				"shortLink": false,
+				"date": "<now>",
+				"tags": [],
+				"posts": [
+					{
+						"channel": {
+							"id": "c1"
+						},
+						"value": [
+							{
+								"content": "Hello",
+								"id": "",
+								"image": [
+									{
+										"id": "m1",
+										"path": "https://cdn/a.png"
+									}
+								]
+							}
+						],
+						"group": "",
+						"settings": {
+							"__type": "instagram",
+							"post_type": "story",
+							"collaborators": [
+								{
+									"label": "bob"
+								}
+							],
+							"trial_reel": true,
+							"trial_graduation": "MANUAL",
+							"trial_fallback": "fail"
+						}
+					}
+				]
+			}
+		}
+	},
+	{
+		"label": "createPost instagram-standalone defaults",
+		"stored": {
+			"operation": "createPost",
+			"platform": "instagram-standalone",
+			"channel": "c1",
+			"contentItems": {
+				"contentItem": [
+					{
+						"content": "Hello",
+						"image": {
+							"imageItem": [
+								{
+									"id": "m1",
+									"path": "https://cdn/a.png"
+								}
+							]
+						}
+					}
+				]
+			}
+		},
+		"request": {
+			"method": "POST",
+			"url": "/posts",
+			"body": {
+				"type": "now",
+				"shortLink": false,
+				"date": "<now>",
+				"tags": [],
+				"posts": [
+					{
+						"channel": {
+							"id": "c1"
+						},
+						"value": [
+							{
+								"content": "Hello",
+								"id": "",
+								"image": [
+									{
+										"id": "m1",
+										"path": "https://cdn/a.png"
+									}
+								]
+							}
+						],
+						"group": "",
+						"settings": {
+							"__type": "instagram-standalone",
+							"post_type": "post",
+							"collaborators": []
+						}
+					}
+				]
+			}
+		}
+	},
+	{
+		"label": "createPost youtube",
+		"stored": {
+			"operation": "createPost",
+			"platform": "youtube",
+			"channel": "c1",
+			"contentItems": {
+				"contentItem": [
+					{
+						"content": "Hello",
+						"image": {
+							"imageItem": [
+								{
+									"id": "m1",
+									"path": "https://cdn/a.png"
+								}
+							]
+						}
+					}
+				]
+			},
+			"youtubeTitle": "Title",
+			"youtubePrivacy": "unlisted",
+			"youtubeTags": {
+				"tag": [
+					{
+						"value": "a"
+					}
+				]
+			}
+		},
+		"request": {
+			"method": "POST",
+			"url": "/posts",
+			"body": {
+				"type": "now",
+				"shortLink": false,
+				"date": "<now>",
+				"tags": [],
+				"posts": [
+					{
+						"channel": {
+							"id": "c1"
+						},
+						"value": [
+							{
+								"content": "Hello",
+								"id": "",
+								"image": [
+									{
+										"id": "m1",
+										"path": "https://cdn/a.png"
+									}
+								]
+							}
+						],
+						"group": "",
+						"settings": {
+							"__type": "youtube",
+							"title": "Title",
+							"type": "unlisted",
+							"tags": [
+								{
+									"value": "a",
+									"label": "a"
+								}
+							]
+						}
+					}
+				]
+			}
+		}
+	},
+	{
+		"label": "createPost tiktok defaults",
+		"stored": {
+			"operation": "createPost",
+			"platform": "tiktok",
+			"channel": "c1",
+			"contentItems": {
+				"contentItem": [
+					{
+						"content": "Hello",
+						"image": {
+							"imageItem": [
+								{
+									"id": "m1",
+									"path": "https://cdn/a.png"
+								}
+							]
+						}
+					}
+				]
+			}
+		},
+		"request": {
+			"method": "POST",
+			"url": "/posts",
+			"body": {
+				"type": "now",
+				"shortLink": false,
+				"date": "<now>",
+				"tags": [],
+				"posts": [
+					{
+						"channel": {
+							"id": "c1"
+						},
+						"value": [
+							{
+								"content": "Hello",
+								"id": "",
+								"image": [
+									{
+										"id": "m1",
+										"path": "https://cdn/a.png"
+									}
+								]
+							}
+						],
+						"group": "",
+						"settings": {
+							"__type": "tiktok",
+							"privacy_level": "PUBLIC_TO_EVERYONE",
+							"duet": true,
+							"stitch": true,
+							"comment": true,
+							"autoAddMusic": "no",
+							"brand_content_toggle": false,
+							"brand_organic_toggle": false,
+							"content_posting_method": "DIRECT_POST"
+						}
+					}
+				]
+			}
+		}
+	},
+	{
+		"label": "createPost tiktok custom",
+		"stored": {
+			"operation": "createPost",
+			"platform": "tiktok",
+			"channel": "c1",
+			"contentItems": {
+				"contentItem": [
+					{
+						"content": "Hello",
+						"image": {
+							"imageItem": [
+								{
+									"id": "m1",
+									"path": "https://cdn/a.png"
+								}
+							]
+						}
+					}
+				]
+			},
+			"tiktokTitle": "T",
+			"tiktokPrivacy": "SELF_ONLY",
+			"tiktokDuet": false,
+			"tiktokStitch": false,
+			"tiktokComment": false
+		},
+		"request": {
+			"method": "POST",
+			"url": "/posts",
+			"body": {
+				"type": "now",
+				"shortLink": false,
+				"date": "<now>",
+				"tags": [],
+				"posts": [
+					{
+						"channel": {
+							"id": "c1"
+						},
+						"value": [
+							{
+								"content": "Hello",
+								"id": "",
+								"image": [
+									{
+										"id": "m1",
+										"path": "https://cdn/a.png"
+									}
+								]
+							}
+						],
+						"group": "",
+						"settings": {
+							"__type": "tiktok",
+							"title": "T",
+							"privacy_level": "SELF_ONLY",
+							"duet": false,
+							"stitch": false,
+							"comment": false,
+							"autoAddMusic": "no",
+							"brand_content_toggle": false,
+							"brand_organic_toggle": false,
+							"content_posting_method": "DIRECT_POST"
+						}
+					}
+				]
+			}
+		}
+	},
+	{
+		"label": "createPost medium",
+		"stored": {
+			"operation": "createPost",
+			"platform": "medium",
+			"channel": "c1",
+			"contentItems": {
+				"contentItem": [
+					{
+						"content": "Hello",
+						"image": {
+							"imageItem": [
+								{
+									"id": "m1",
+									"path": "https://cdn/a.png"
+								}
+							]
+						}
+					}
+				]
+			},
+			"mediumTitle": "T",
+			"mediumSubtitle": "S",
+			"mediumTags": {
+				"tag": [
+					{
+						"value": "x"
+					}
+				]
+			}
+		},
+		"request": {
+			"method": "POST",
+			"url": "/posts",
+			"body": {
+				"type": "now",
+				"shortLink": false,
+				"date": "<now>",
+				"tags": [],
+				"posts": [
+					{
+						"channel": {
+							"id": "c1"
+						},
+						"value": [
+							{
+								"content": "Hello",
+								"id": "",
+								"image": [
+									{
+										"id": "m1",
+										"path": "https://cdn/a.png"
+									}
+								]
+							}
+						],
+						"group": "",
+						"settings": {
+							"__type": "medium",
+							"title": "T",
+							"subtitle": "S",
+							"tags": [
+								{
+									"value": "x",
+									"label": "x"
+								}
+							]
+						}
+					}
+				]
+			}
+		}
+	},
+	{
+		"label": "createPost pinterest",
+		"stored": {
+			"operation": "createPost",
+			"platform": "pinterest",
+			"channel": "c1",
+			"contentItems": {
+				"contentItem": [
+					{
+						"content": "Hello",
+						"image": {
+							"imageItem": [
+								{
+									"id": "m1",
+									"path": "https://cdn/a.png"
+								}
+							]
+						}
+					}
+				]
+			},
+			"pinterestBoard": "b",
+			"pinterestTitle": "t",
+			"pinterestLink": "https://e.com"
+		},
+		"request": {
+			"method": "POST",
+			"url": "/posts",
+			"body": {
+				"type": "now",
+				"shortLink": false,
+				"date": "<now>",
+				"tags": [],
+				"posts": [
+					{
+						"channel": {
+							"id": "c1"
+						},
+						"value": [
+							{
+								"content": "Hello",
+								"id": "",
+								"image": [
+									{
+										"id": "m1",
+										"path": "https://cdn/a.png"
+									}
+								]
+							}
+						],
+						"group": "",
+						"settings": {
+							"__type": "pinterest",
+							"board": "b",
+							"title": "t",
+							"link": "https://e.com"
+						}
+					}
+				]
+			}
+		}
+	},
+	{
+		"label": "createPost farcaster",
+		"stored": {
+			"operation": "createPost",
+			"platform": "farcaster",
+			"channel": "c1",
+			"contentItems": {
+				"contentItem": [
+					{
+						"content": "Hello",
+						"image": {
+							"imageItem": [
+								{
+									"id": "m1",
+									"path": "https://cdn/a.png"
+								}
+							]
+						}
+					}
+				]
+			}
+		},
+		"request": {
+			"method": "POST",
+			"url": "/posts",
+			"body": {
+				"type": "now",
+				"shortLink": false,
+				"date": "<now>",
+				"tags": [],
+				"posts": [
+					{
+						"channel": {
+							"id": "c1"
+						},
+						"value": [
+							{
+								"content": "Hello",
+								"id": "",
+								"image": [
+									{
+										"id": "m1",
+										"path": "https://cdn/a.png"
+									}
+								]
+							}
+						],
+						"group": "",
+						"settings": {
+							"__type": "farcaster"
+						}
+					}
+				]
+			}
+		}
+	},
+	{
+		"label": "createPost bluesky thread",
+		"stored": {
+			"operation": "createPost",
+			"platform": "bluesky",
+			"channel": "c1",
+			"contentItems": {
+				"contentItem": [
+					{
+						"content": "a"
+					},
+					{
+						"content": "b",
+						"id": "x1"
+					}
+				]
+			}
+		},
+		"request": {
+			"method": "POST",
+			"url": "/posts",
+			"body": {
+				"type": "now",
+				"shortLink": false,
+				"date": "<now>",
+				"tags": [],
+				"posts": [
+					{
+						"channel": {
+							"id": "c1"
+						},
+						"value": [
+							{
+								"content": "a",
+								"id": "",
+								"image": []
+							},
+							{
+								"content": "b",
+								"id": "x1",
+								"image": []
+							}
+						],
+						"group": "",
+						"settings": {
+							"__type": "bluesky"
+						}
+					}
+				]
+			}
+		}
+	},
+	{
+		"label": "getPosts",
+		"stored": {
+			"operation": "getPosts",
+			"startDate": "2026-12-01T00:00:00.000Z",
+			"endDate": "2026-12-31T00:00:00.000Z",
+			"customer": "cu"
+		},
+		"request": {
+			"method": "GET",
+			"url": "/posts",
+			"qs": {
+				"startDate": "2026-12-01T00:00:00.000Z",
+				"endDate": "2026-12-31T00:00:00.000Z",
+				"customer": "cu"
+			}
+		}
+	},
+	{
+		"label": "getPosts no customer",
+		"stored": {
+			"operation": "getPosts",
+			"startDate": "2026-12-01T00:00:00",
+			"endDate": "2026-12-31T00:00:00"
+		},
+		"request": {
+			"method": "GET",
+			"url": "/posts",
+			"qs": {
+				"startDate": "2026-12-01T00:00:00",
+				"endDate": "2026-12-31T00:00:00"
+			}
+		}
+	},
+	{
+		"label": "getIntegrations",
+		"stored": {
+			"operation": "getIntegrations"
+		},
+		"request": {
+			"method": "GET",
+			"url": "/channels"
+		}
+	},
+	{
+		"label": "getTrialResults",
+		"stored": {
+			"operation": "getTrialResults",
+			"postId": "p 1"
+		},
+		"request": {
+			"method": "GET",
+			"url": "/posts/p%201/trial-results"
+		}
+	},
+	{
+		"label": "deletePost",
+		"stored": {
+			"operation": "deletePost",
+			"postId": "p1"
+		},
+		"request": {
+			"method": "DELETE",
+			"url": "/posts/p1"
+		}
+	},
+	{
+		"label": "jobStatus default expr",
+		"stored": {
+			"operation": "jobStatus",
+			"jobId": "job1"
+		},
+		"request": {
+			"method": "GET",
+			"url": "/jobs/job1/status"
+		}
+	},
+	{
+		"label": "generateMedia default",
+		"stored": {
+			"operation": "generateMedia",
+			"mediaPrompt": "a red fox in snow"
+		},
+		"request": {
+			"method": "POST",
+			"url": "/generate-media",
+			"body": {
+				"model": "nano-banana",
+				"prompt": "a red fox in snow",
+				"quantity": 1,
+				"aspectRatio": "1:1"
+			}
+		}
+	},
+	{
+		"label": "generateMedia ideogram",
+		"stored": {
+			"operation": "generateMedia",
+			"mediaModel": "ideogram-v3",
+			"mediaPrompt": "a red fox",
+			"mediaQuantity": 2,
+			"mediaAspectRatio": "9:16",
+			"mediaIdeogramStyle": "ANIME",
+			"mediaNegativePrompt": "blur",
+			"mediaReferenceImages": {
+				"images": [
+					{
+						"url": "https://e.com/a.png"
+					}
+				]
+			}
+		},
+		"request": {
+			"method": "POST",
+			"url": "/generate-media",
+			"body": {
+				"model": "ideogram-v3",
+				"prompt": "a red fox",
+				"quantity": 2,
+				"aspectRatio": "9:16",
+				"imageUrls": ["https://e.com/a.png"],
+				"modelParams": {
+					"rendering_speed": "TURBO",
+					"style": "ANIME",
+					"negative_prompt": "blur",
+					"expand_prompt": true
+				}
+			}
+		}
+	},
+	{
+		"label": "generateMedia recraft v4",
+		"stored": {
+			"operation": "generateMedia",
+			"mediaModel": "recraft-v4",
+			"mediaPrompt": "logo",
+			"mediaRecraftV4Style": "vector_illustration/kawaii"
+		},
+		"request": {
+			"method": "POST",
+			"url": "/generate-media",
+			"body": {
+				"model": "recraft-v4",
+				"prompt": "logo",
+				"quantity": 1,
+				"aspectRatio": "1:1",
+				"modelParams": {
+					"outputFormat": "image",
+					"style": "vector_illustration/kawaii"
+				}
+			}
+		}
+	},
+	{
+		"label": "generateMedia gpt2",
+		"stored": {
+			"operation": "generateMedia",
+			"mediaModel": "gpt-image-2",
+			"mediaPrompt": "logo",
+			"mediaGptImage2Quality": "low"
+		},
+		"request": {
+			"method": "POST",
+			"url": "/generate-media",
+			"body": {
+				"model": "gpt-image-2",
+				"prompt": "logo",
+				"quantity": 1,
+				"aspectRatio": "1:1",
+				"modelParams": {
+					"quality": "low"
+				}
+			}
+		}
+	},
+	{
+		"label": "generateMedia flux ultra",
+		"stored": {
+			"operation": "generateMedia",
+			"mediaModel": "flux-1.1-ultra",
+			"mediaPrompt": "logo",
+			"mediaEnhancePrompt": true,
+			"mediaRawMode": true
+		},
+		"request": {
+			"method": "POST",
+			"url": "/generate-media",
+			"body": {
+				"model": "flux-1.1-ultra",
+				"prompt": "logo",
+				"quantity": 1,
+				"aspectRatio": "1:1",
+				"modelParams": {
+					"enhance_prompt": true,
+					"raw": true
+				}
+			}
+		}
+	},
+	{
+		"label": "generateVideo default",
+		"stored": {
+			"operation": "generateVideo",
+			"videoPrompt": "a wave"
+		},
+		"request": {
+			"method": "POST",
+			"url": "/generate-video-ai",
+			"body": {
+				"model": "veo3.1",
+				"prompt": "a wave",
+				"duration": 5,
+				"aspectRatio": "16:9",
+				"resolution": "720p"
+			}
+		}
+	},
+	{
+		"label": "generateVideo custom",
+		"stored": {
+			"operation": "generateVideo",
+			"videoModel": "kling-3.0-pro",
+			"videoPrompt": "a wave",
+			"videoDuration": 10,
+			"videoAspectRatio": "9:16",
+			"videoGenerateAudio": true,
+			"videoNegativePrompt": "x",
+			"videoImageUrl": "https://e.com/a.png"
+		},
+		"request": {
+			"method": "POST",
+			"url": "/generate-video-ai",
+			"body": {
+				"model": "kling-3.0-pro",
+				"prompt": "a wave",
+				"duration": 10,
+				"aspectRatio": "9:16",
+				"generateAudio": true,
+				"negativePrompt": "x",
+				"imageUrl": "https://e.com/a.png"
+			}
+		}
+	},
+	{
+		"label": "generateVideo seedance resolution",
+		"stored": {
+			"operation": "generateVideo",
+			"videoModel": "seedance-2.0",
+			"videoPrompt": "a wave",
+			"videoResolution": "1080p"
+		},
+		"request": {
+			"method": "POST",
+			"url": "/generate-video-ai",
+			"body": {
+				"model": "seedance-2.0",
+				"prompt": "a wave",
+				"duration": 5,
+				"aspectRatio": "16:9",
+				"resolution": "1080p"
+			}
+		}
+	},
+	{
+		"label": "heygen default",
+		"stored": {
+			"operation": "generateHeygenVideo",
+			"heygenScript": "Hello there this is a script",
+			"heygenAvatarId": "a1",
+			"heygenVoiceId": "v1"
+		},
+		"request": {
+			"method": "POST",
+			"url": "/generate-heygen-video",
+			"body": {
+				"script": "Hello there this is a script",
+				"avatarId": "a1",
+				"voiceId": "v1",
+				"avatarType": "avatar"
+			}
+		}
+	},
+	{
+		"label": "heygen custom",
+		"stored": {
+			"operation": "generateHeygenVideo",
+			"heygenScript": "Hello there this is a script",
+			"heygenAvatarId": "a1",
+			"heygenVoiceId": "v1",
+			"heygenAvatarType": "talking_photo",
+			"heygenSpeed": 1.2,
+			"heygenPitch": 10,
+			"heygenEmotion": "happy",
+			"heygenBackground": "#000000",
+			"heygenAspectRatio": "9:16",
+			"heygenCaptions": true
+		},
+		"request": {
+			"method": "POST",
+			"url": "/generate-heygen-video",
+			"body": {
+				"script": "Hello there this is a script",
+				"avatarId": "a1",
+				"voiceId": "v1",
+				"avatarType": "talking_photo",
+				"voiceSpeed": 1.2,
+				"voicePitch": 10,
+				"voiceEmotion": "happy",
+				"background": "#000000",
+				"aspectRatio": "9:16",
+				"captions": true
+			}
+		}
+	}
+]

@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { PLATFORMS } from '../../shared/posts';
 
 const show = (resource: string, operation: string[], extra: Record<string, unknown[]> = {}) => ({
 	show: { resource: [resource], operation, ...extra },
@@ -17,6 +18,27 @@ const ASPECT_RATIOS = [
 	{ name: '16:9 (Widescreen)', value: '16:9' },
 	{ name: '21:9 (Ultra Wide)', value: '21:9' },
 ];
+
+/**
+ * "Simplify" switch, added in node version 2.1. Nodes saved with version 2
+ * do not show it and keep returning the full answer.
+ */
+export function simplifyField(resource: string, operations: string[]): INodeProperties {
+	return {
+		displayName: 'Simplify',
+		name: 'simplify',
+		type: 'boolean',
+		default: true,
+		displayOptions: {
+			show: {
+				resource: [resource],
+				operation: operations,
+				'@version': [{ _cnd: { gte: 2.1 } }],
+			},
+		},
+		description: 'Whether to return a simplified version of the response instead of the raw data',
+	};
+}
 
 /** A picker with "From list" (searchable) and "By ID" modes. */
 export function locator(
@@ -149,11 +171,10 @@ export const channelFields: INodeProperties[] = [
 			{
 				displayName: 'Platform',
 				name: 'platform',
-				type: 'string',
-				default: '',
-				placeholder: 'instagram',
-				description:
-					'Only channels of this platform identifier (for example instagram, x, linkedin-page)',
+				type: 'options',
+				options: PLATFORMS.map((platform) => ({ name: platform.name, value: platform.value })),
+				default: 'instagram',
+				description: 'Only channels of this platform',
 			},
 		],
 	},
@@ -231,7 +252,7 @@ export const mediaFields: INodeProperties[] = [
 		displayOptions: show('media', ['upload']),
 		hint: 'The name of the input binary field containing the file to upload',
 		description:
-			'Accepted: JPG, PNG, WEBP and GIF images up to 25 MB, MP4, MOV and WEBM videos up to 500 MB',
+			'Accepted: JPG, PNG, WEBP and GIF images up to 25 MB, MP4, MOV and WEBM videos up to 500 MB. Only JPG, PNG, GIF and MP4 files can be attached to a post.',
 	},
 ];
 
@@ -283,7 +304,7 @@ export const imageFields: INodeProperties[] = [
 		typeOptions: { rows: 4 },
 		default: '',
 		required: true,
-		placeholder: 'A cozy coffee shop at sunrise, warm light, 35mm photo',
+		placeholder: 'e.g. A cozy coffee shop at sunrise, warm light, 35mm photo',
 		displayOptions: show('image', ['generate']),
 		description: 'What the image should show. At least 5 characters.',
 	},
@@ -388,7 +409,7 @@ export const imageFields: INodeProperties[] = [
 				name: 'imageUrls',
 				type: 'string',
 				default: '',
-				placeholder: 'https://example.com/logo.png, https://example.com/product.jpg',
+				placeholder: 'e.g. https://example.com/logo.png, https://example.com/product.jpg',
 				description:
 					'Public image URLs the model uses as reference, separated by commas. The maximum depends on the model.',
 			},
@@ -416,7 +437,7 @@ export const imageFields: INodeProperties[] = [
 				name: 'style',
 				type: 'string',
 				default: '',
-				placeholder: 'realistic_image',
+				placeholder: 'e.g. realistic_image',
 				description:
 					'Style preset for Recraft and Ideogram models (for example realistic_image, digital_illustration, vector_illustration)',
 			},
@@ -478,6 +499,7 @@ export const videoFields: INodeProperties[] = [
 		typeOptions: { rows: 4 },
 		default: '',
 		required: true,
+		placeholder: 'e.g. A slow drone shot over a misty forest at sunrise',
 		displayOptions: show('video', ['generate']),
 		description: 'What should happen in the video. At least 5 characters.',
 	},
@@ -807,6 +829,7 @@ export const avatarFields: INodeProperties[] = [
 		displayOptions: show('avatar', ['get', 'delete', 'rename']),
 		description: 'One of your Postzee AI avatars. Public catalog avatars can be read by ID.',
 	}),
+	simplifyField('avatar', ['get']),
 	{
 		displayName: 'Name',
 		name: 'name',
@@ -1092,6 +1115,7 @@ export const avatarFields: INodeProperties[] = [
 		displayOptions: show('avatar', ['getAll'], { returnAll: [false] }),
 		description: 'Max number of results to return',
 	},
+	simplifyField('avatar', ['getAll']),
 	{
 		displayName: 'Filters',
 		name: 'filters',
@@ -1207,7 +1231,7 @@ export const promptFields: INodeProperties[] = [
 				name: 'stylePreferences',
 				type: 'string',
 				default: '',
-				placeholder: 'cinematic, warm colors',
+				placeholder: 'e.g. cinematic, warm colors',
 				description: 'Up to 500 characters',
 			},
 		],

@@ -28,7 +28,7 @@ The package has no runtime dependencies.
 The node authenticates with a Postzee API key.
 
 1. Sign in to [Postzee](https://postzee.app).
-2. Open **Settings > Public API** and copy your API key. The public API is available on paid plans.
+2. Open **Settings > API & MCP** and copy your API key. The public API is available on paid plans.
 3. In n8n, create a **Postzee API** credential and paste the key.
 
 n8n checks the key when you save the credential. The key is sent in the `Authorization` header to `https://api.postzee.app` only and is never written to node output or error messages.
@@ -58,7 +58,7 @@ Channels, AI avatars, HeyGen avatars and HeyGen voices are chosen with a searcha
 
 Pick the **Platform**, then the **Channel** (only channels of that platform are listed), the text and the media. Platform-specific fields appear for the chosen platform, for example:
 
-- **Instagram**: post or story, collaborators, Trial Reels.
+- **Instagram**: post or story, collaborators, Trial Reels. **Facebook Page**: link with preview.
 - **YouTube**: title, privacy, tags, made for kids, altered or synthetic content.
 - **TikTok**: privacy (choose it on purpose for every post), comments, duet, stitch, own brand and branded content disclosure, made with AI, publish directly or send to the TikTok inbox.
 - **Pinterest**: board, title and link. **Reddit**: subreddit, title, kind and flair. **Discord and Slack**: channel ID.
@@ -66,7 +66,7 @@ Pick the **Platform**, then the **Channel** (only channels of that platform are 
 
 Under **Options** you can add a thread or comments, Postzee tags, link shortening, a group ID and extra platform settings as JSON.
 
-Media come from **Media > Upload** or from a finished generation: use the `mediaId` and `mediaUrl` fields of the result.
+Media come from **Media > Upload** or from a finished generation: use the `mediaId` and `mediaUrl` fields of the result. Posts accept media URLs ending in `.png`, `.jpg`, `.jpeg`, `.gif` or `.mp4`; Media > Upload also takes WEBP, MOV and WEBM, but convert those before attaching them to a post (the node stops with a clear message before calling the API).
 
 ## How long-running AI jobs work
 
@@ -113,12 +113,14 @@ With **Continue On Fail** enabled, failed items are returned with an `error` fie
 ## Compatibility
 
 - Tested with n8n 2.47. Requires n8n 1.90 or later.
-- Version 2 of the node (resources and operations) is the default. Workflows created with earlier versions of this package keep using version 1 unchanged.
+- Node version 2.1 (resources and operations) is the default. Workflows created with earlier versions of this package keep their node version: 0.x to 2.x workflows stay on version 1 and 3.0.x workflows on version 2, unchanged.
+- **Simplify** (on by default in node version 2.1) returns about 10 useful fields for Post > Get Many, Avatar > Get and Avatar > Get Many. Turn it off for the full answer.
 - Nodes added with version 0.x of this package (node version 1) keep their names. To get action-based names, add the steps again from the nodes panel.
 
 ## Resources
 
 - [Postzee](https://postzee.app)
+- [Postzee n8n node documentation](https://docs.postzee.app/integrations/n8n/overview) (also in Portuguese, Spanish, French and German)
 - [Postzee API documentation](https://docs.postzee.app)
 - [n8n community nodes documentation](https://docs.n8n.io/integrations/#community-nodes)
 

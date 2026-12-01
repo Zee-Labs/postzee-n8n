@@ -2,6 +2,7 @@ import { describe, it } from 'vitest';
 import type { IDataObject } from 'n8n-workflow';
 
 import {
+	CANCEL_CHECK_MS,
 	IMAGE_POLL,
 	isAvatarFinished,
 	isJobFailed,
@@ -118,6 +119,30 @@ describe('pollUntilFinished', () => {
 		});
 		assert.equal(calls, 0);
 		assert.equal(result.finished, false);
+	});
+});
+
+describe('cancellation', () => {
+	it('stops within one slice when the execution is cancelled mid-wait', async () => {
+		const c = clock();
+		let cancelled = false;
+		let calls = 0;
+		const result = await pollUntilFinished(IMAGE_POLL, {
+			fetchStatus: async () => {
+				calls++;
+				cancelled = true;
+				return { status: 'processing' };
+			},
+			isFinished: isJobFinished,
+			isCancelled: () => cancelled,
+			now: c.now,
+			sleepMs: c.sleepMs,
+		});
+		assert.equal(calls, 1);
+		assert.equal(result.finished, false);
+		// First wait (15 s) in 5 s slices, then one slice of the next wait.
+		assert.deepEqual(c.sleeps, [5000, 5000, 5000, 5000]);
+		assert.ok(Math.max(...c.sleeps) <= CANCEL_CHECK_MS);
 	});
 });
 

@@ -1643,6 +1643,9 @@ export async function executeV1(this: IExecuteFunctions): Promise<INodeExecution
 				} else if (platform === 'x') {
 					const community = this.getNodeParameter('xCommunity', i, '') as string;
 					if (community) settings.community = community;
+				} else if (platform === 'facebook') {
+					const url = this.getNodeParameter('facebookUrl', i, '') as string;
+					if (url) settings.url = url;
 				} else if (platform === 'youtube') {
 					settings.title = this.getNodeParameter('youtubeTitle', i, '');
 					settings.type = this.getNodeParameter('youtubePrivacy', i, 'public');

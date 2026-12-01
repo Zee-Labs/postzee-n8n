@@ -9,16 +9,70 @@ import { assert, fail, fakeContext, fakeNode, ok } from './helpers';
 const node = new Postzee();
 const description = node.description;
 
-function versionOf(property: INodeProperties): number[] {
-	return (property.displayOptions?.show?.['@version'] as number[]) ?? [];
+type VersionCondition = number | { _cnd: { gte: number } };
+
+function versionOf(property: INodeProperties): VersionCondition[] {
+	return (property.displayOptions?.show?.['@version'] as VersionCondition[]) ?? [];
+}
+
+/** Whether a parameter is shown on nodes of the given version. */
+function shownOn(property: INodeProperties, version: number): boolean {
+	return versionOf(property).some((condition) =>
+		typeof condition === 'number' ? condition === version : version >= condition._cnd.gte,
+	);
 }
 
 describe('node description', () => {
-	it('is versioned with version 2 as default', () => {
-		assert.deepEqual(description.version, [1, 2]);
-		assert.equal(description.defaultVersion, 2);
+	it('is versioned with version 2.1 as default', () => {
+		assert.deepEqual(description.version, [1, 2, 2.1]);
+		assert.equal(description.defaultVersion, 2.1);
 		assert.equal(description.name, 'postzee');
 		assert.equal(description.usableAsTool, true);
+	});
+
+	it('shows the same parameters on 2 and 2.1, plus Simplify on 2.1 only', () => {
+		const names = (version: number) =>
+			description.properties.filter((p) => shownOn(p, version)).map((p) => p.name);
+		const v2 = names(2);
+		const v21 = names(2.1);
+		assert.deepEqual(
+			v21.filter((name) => name !== 'simplify'),
+			v2,
+		);
+		assert.equal(v2.includes('simplify'), false);
+		assert.equal(v21.filter((name) => name === 'simplify').length, 3);
+	});
+
+	it('never shows a version 1 parameter on version 2 nodes', () => {
+		for (const property of description.properties) {
+			const on1 = shownOn(property, 1);
+			const on2 = shownOn(property, 2) || shownOn(property, 2.1);
+			assert.ok(on1 !== on2, `${property.name} is shown on versions 1 and 2`);
+		}
+	});
+
+	it('uses e.g. placeholders and Title Case labels on version 2', () => {
+		const walk = (properties: INodeProperties[]) => {
+			for (const property of properties) {
+				if (
+					property.placeholder &&
+					!/^Add /.test(property.placeholder) &&
+					property.type !== 'collection'
+				) {
+					assert.match(property.placeholder, /^e\.g\. /, `${property.name} placeholder`);
+				}
+				for (const mode of property.modes ?? []) {
+					if (mode.placeholder) assert.match(mode.placeholder, /^e\.g\. /);
+				}
+				if (Array.isArray(property.options)) {
+					walk(property.options.filter((o) => 'type' in o) as INodeProperties[]);
+					for (const group of property.options) {
+						if ('values' in group) walk(group.values);
+					}
+				}
+			}
+		};
+		walk(description.properties.filter((p) => shownOn(p, 2.1)));
 	});
 
 	it('uses an SVG icon for both themes', () => {
@@ -28,15 +82,8 @@ describe('node description', () => {
 		}
 	});
 
-	it('shows every parameter for exactly one version', () => {
-		for (const property of description.properties) {
-			const versions = versionOf(property);
-			assert.equal(versions.length, 1, `${property.name} has versions ${JSON.stringify(versions)}`);
-		}
-	});
-
 	it('keeps version 1 parameters as they were', () => {
-		const v1 = description.properties.filter((p) => versionOf(p)[0] === 1);
+		const v1 = description.properties.filter((p) => shownOn(p, 1));
 		const operation = v1.find((p) => p.name === 'operation');
 		const values = (operation?.options as Array<{ value: string }>).map((o) => o.value).sort();
 		assert.deepEqual(values, [
@@ -55,7 +102,7 @@ describe('node description', () => {
 	});
 
 	it('has an operation for every resource of version 2', () => {
-		const v2 = description.properties.filter((p) => versionOf(p)[0] === 2);
+		const v2 = description.properties.filter((p) => shownOn(p, 2));
 		const resource = v2.find((p) => p.name === 'resource');
 		const resources = (resource?.options as Array<{ value: string }>).map((o) => o.value);
 		for (const value of resources) {
@@ -105,8 +152,18 @@ function executeContext(
 ) {
 	return fakeContext(responder, {
 		getInputData: () => [{ json: {} }],
-		getNodeParameter: (name: string, _i: number, fallback?: unknown) =>
-			name in params ? params[name] : fallback,
+		getNodeParameter: (
+			name: string,
+			_i: number,
+			fallback?: unknown,
+			options?: { extractValue?: boolean },
+		) => {
+			const value = name in params ? params[name] : fallback;
+			if (options?.extractValue && value && typeof value === 'object' && 'value' in value) {
+				return (value as IDataObject).value;
+			}
+			return value;
+		},
 		getNode: () => ({ ...fakeNode, typeVersion: (params.__version as number) ?? 2 }),
 		getTimezone: () => 'America/Sao_Paulo',
 		continueOnFail: () => continueOnFail,
@@ -244,6 +301,205 @@ describe('execute (version 2)', () => {
 			['a1', 'a2'],
 		);
 		assert.equal((calls[1].options.qs as IDataObject).cursor, 'c2');
+	});
+});
+
+describe('execute (version 2, audit round 2)', () => {
+	const createPost = (extra: IDataObject) => ({
+		resource: 'post',
+		operation: 'create',
+		platform: 'facebook',
+		channelId: { __rl: true, mode: 'list', value: 'ch1' },
+		postType: 'now',
+		content: 'Hello',
+		options: {},
+		...extra,
+	});
+
+	it('refuses media URLs POST /posts does not accept, before calling the API', async () => {
+		for (const path of [
+			'https://cdn.postzee.app/a.webp',
+			'https://cdn.postzee.app/a.mov',
+			'https://cdn.postzee.app/a.PNG',
+			'https://cdn.postzee.app/a.png?x=1',
+		]) {
+			const { context, calls } = executeContext(
+				createPost({ media: { items: [{ id: 'm1', path }] } }),
+				() => ok([]),
+			);
+			await assert.rejects(
+				node.execute.call(context as unknown as IExecuteFunctions),
+				/cannot be attached to a post/,
+			);
+			assert.equal(calls.length, 0);
+		}
+	});
+
+	it('checks thread media too', async () => {
+		const { context, calls } = executeContext(
+			createPost({
+				options: { thread: { messages: [{ content: 'more', media: 'm2|https://cdn/b.webm' }] } },
+			}),
+			() => ok([]),
+		);
+		await assert.rejects(
+			node.execute.call(context as unknown as IExecuteFunctions),
+			/cannot be attached/,
+		);
+		assert.equal(calls.length, 0);
+	});
+
+	it('sends the Facebook link and accepts png, jpg, jpeg, gif and mp4', async () => {
+		const media = ['a.png', 'b.jpg', 'c.jpeg', 'd.gif', 'e.mp4'].map((file, n) => ({
+			id: `m${n}`,
+			path: `https://cdn.postzee.app/${file}`,
+		}));
+		const { context, calls } = executeContext(
+			createPost({ media: { items: media }, facebookUrl: 'https://example.com/post' }),
+			() => ok([{ postId: 'p1' }]),
+		);
+		await node.execute.call(context as unknown as IExecuteFunctions);
+		const post = ((calls[0].options.body as IDataObject).posts as IDataObject[])[0];
+		assert.deepEqual(post.settings, { __type: 'facebook', url: 'https://example.com/post' });
+	});
+
+	const postList = {
+		posts: [
+			{
+				id: 'p1',
+				state: 'PUBLISHED',
+				publishDate: '2026-12-02T10:00:00.000Z',
+				content: 'Hi',
+				image: '[]',
+				group: 'g1',
+				releaseURL: 'https://x.com/1',
+				releaseId: '1',
+				tags: [],
+				trial: null,
+				channel: { id: 'ch1', platform: 'x', name: 'Acme', picture: 'p.png' },
+			},
+		],
+	};
+	const listParams = {
+		resource: 'post',
+		operation: 'getAll',
+		startDate: '2026-12-01T00:00:00Z',
+		endDate: '2026-12-31T00:00:00Z',
+		returnAll: true,
+		filters: {},
+	};
+
+	it('simplifies Post > Get Many on version 2.1 by default', async () => {
+		const { context } = executeContext({ ...listParams, __version: 2.1 }, () => ok(postList));
+		const [items] = await node.execute.call(context as unknown as IExecuteFunctions);
+		assert.deepEqual(items[0].json, {
+			id: 'p1',
+			state: 'PUBLISHED',
+			publishDate: '2026-12-02T10:00:00.000Z',
+			content: 'Hi',
+			releaseURL: 'https://x.com/1',
+			errorMessage: null,
+			group: 'g1',
+			channelId: 'ch1',
+			channelName: 'Acme',
+			platform: 'x',
+		});
+	});
+
+	it('keeps the raw answer on version 2 and when Simplify is off', async () => {
+		for (const params of [
+			{ ...listParams, __version: 2, simplify: true },
+			{ ...listParams, __version: 2.1, simplify: false },
+		]) {
+			const { context } = executeContext(params, () => ok(postList));
+			const [items] = await node.execute.call(context as unknown as IExecuteFunctions);
+			assert.deepEqual(items[0].json, postList.posts[0]);
+		}
+	});
+
+	it('simplifies Avatar > Get on version 2.1', async () => {
+		const avatar = {
+			id: 'a1',
+			name: 'Ana',
+			status: 'ready',
+			renderStyle: 'realistic',
+			gender: 'female',
+			ageRange: '25-34',
+			ethnicity: 'latino',
+			aspectRatio: '4:5',
+			coverUrl: 'https://cdn/c.png',
+			createdAt: '2026-12-01',
+			likesCount: 0,
+			images: [
+				{ id: 'i1', kind: 'front', url: 'https://cdn/1.png' },
+				{ id: 'i2', kind: 'back', url: null },
+			],
+		};
+		const { context } = executeContext(
+			{
+				__version: 2.1,
+				resource: 'avatar',
+				operation: 'get',
+				avatarId: { __rl: true, mode: 'id', value: 'a1' },
+			},
+			() => ok(avatar),
+		);
+		const [items] = await node.execute.call(context as unknown as IExecuteFunctions);
+		assert.deepEqual(items[0].json, {
+			id: 'a1',
+			name: 'Ana',
+			status: 'ready',
+			renderStyle: 'realistic',
+			gender: 'female',
+			ageRange: '25-34',
+			aspectRatio: '4:5',
+			coverUrl: 'https://cdn/c.png',
+			imageUrls: ['https://cdn/1.png'],
+			createdAt: '2026-12-01',
+		});
+	});
+
+	it('falls back to "avatar" when the HeyGen avatar list cannot be read', async () => {
+		const { context, calls } = executeContext(
+			{
+				resource: 'video',
+				operation: 'generateAvatarVideo',
+				avatarId: { __rl: true, mode: 'id', value: 'Abigail_1' },
+				voiceId: { __rl: true, mode: 'id', value: 'v1' },
+				script: 'Hello and welcome to our weekly update.',
+				waitForCompletion: false,
+				avatarVideoOptions: {},
+			},
+			(options) =>
+				options.url === '/heygen-avatars'
+					? fail(503, { message: 'down' })
+					: ok({ jobId: 'job1', status: 'processing' }),
+		);
+		const [items] = await node.execute.call(context as unknown as IExecuteFunctions);
+		assert.equal(items[0].json.jobId, 'job1');
+		assert.equal((calls[1].options.body as IDataObject).avatarType, 'avatar');
+	});
+
+	it('filters channels by platform', async () => {
+		const { context } = executeContext(
+			{
+				resource: 'channel',
+				operation: 'getAll',
+				returnAll: true,
+				filters: { platform: 'x', includeDisabled: false },
+			},
+			() =>
+				ok([
+					{ id: '1', platform: 'x', disabled: false },
+					{ id: '2', platform: 'x', disabled: true },
+					{ id: '3', platform: 'linkedin', disabled: false },
+				]),
+		);
+		const [items] = await node.execute.call(context as unknown as IExecuteFunctions);
+		assert.deepEqual(
+			items.map((item) => item.json.id),
+			['1'],
+		);
 	});
 });
 

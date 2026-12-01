@@ -35,6 +35,10 @@ jobs:
           cache: pnpm
           registry-url: 'https://registry.npmjs.org'
 
+      # Trusted publishing (OIDC) needs npm 11.5.1 or newer; Node 22 ships npm 10.
+      - name: Upgrade npm
+        run: npm install -g npm@11.21.3
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 

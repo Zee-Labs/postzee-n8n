@@ -1,5 +1,13 @@
 # Changelog - Postzee n8n Node
 
+## [3.0.1] - 2026-12-01
+
+### Changed
+
+- Repository moved to [Zee-Labs/postzee-n8n](https://github.com/Zee-Labs/postzee-n8n).
+- Published from GitHub Actions with npm provenance (trusted publishing).
+- Package author is Zee Labs LLC (support@postzee.app).
+
 ## [3.0.0] - 2026-11-30
 
 Prepared for n8n verification. Workflows built with earlier versions keep working: they stay on node version 1.

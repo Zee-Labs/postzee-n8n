@@ -1,5 +1,5 @@
-import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
+import type { IDataObject, IExecuteFunctions, JsonObject } from 'n8n-workflow';
+import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 
 import {
 	buildCreatePostBody,
@@ -9,6 +9,7 @@ import {
 	toMediaList,
 	toUtcIso,
 	type ContentEntry,
+	type ParamGetter,
 } from '../shared/posts';
 import {
 	IMAGE_POLL,
@@ -223,6 +224,52 @@ async function waitForJob(
 
 // ── Post ─────────────────────────────────────────────────────────────────────
 
+/**
+ * TikTok rules of node version 2.1, as in the Postzee app: the creator picks the
+ * privacy (no default), commercial content is disclosed as "Your Brand",
+ * "Branded Content" or both, and branded content cannot be private. Returns a
+ * parameter reader where the brand switches are off unless disclosure is on.
+ */
+function checkTikTokCompliance(this: Ctx, get: ParamGetter, i: number): ParamGetter {
+	const privacy = String(get('tiktokPrivacy', '') ?? '').trim();
+	if (!privacy) {
+		throw new NodeOperationError(
+			this.getNode(),
+			"Choose who can watch the video in 'TikTok Privacy'",
+			{
+				itemIndex: i,
+				description:
+					'TikTok requires the creator to choose the audience of every post, so this field has no default.',
+			},
+		);
+	}
+	const disclose = get('tiktokDisclose', false) === true;
+	const ownBrand = disclose && get('tiktokOwnBrand', false) === true;
+	const branded = disclose && get('tiktokBrandedContent', false) === true;
+	if (disclose && !ownBrand && !branded) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'You need to indicate if your content promotes yourself, a third party, or both',
+			{
+				itemIndex: i,
+				description:
+					"'Disclose Commercial Content' is on: turn on 'Your Brand', 'Branded Content' or both, or turn disclosure off.",
+			},
+		);
+	}
+	if (branded && privacy === 'SELF_ONLY') {
+		throw new NodeOperationError(this.getNode(), 'Branded content cannot be private on TikTok', {
+			itemIndex: i,
+			description: 'Choose another \'TikTok Privacy\' than "Only Me" for branded content.',
+		});
+	}
+	return (name, fallback) => {
+		if (name === 'tiktokOwnBrand') return ownBrand;
+		if (name === 'tiktokBrandedContent') return branded;
+		return get(name, fallback);
+	};
+}
+
 async function postCreate(this: Ctx, i: number): Promise<IDataObject[]> {
 	const platform = this.getNodeParameter('platform', i) as string;
 	const channelId = readLocator.call(this, 'channelId', 'Channel', i);
@@ -272,18 +319,38 @@ async function postCreate(this: Ctx, i: number): Promise<IDataObject[]> {
 			{
 				itemIndex: i,
 				description:
-					'Posts accept media URLs ending in .png, .jpg, .jpeg, .gif or .mp4 (lowercase, nothing after the extension). Convert WEBP, MOV or WEBM files to one of these formats before Media > Upload.',
+					'Posts accept media URLs ending in .png, .jpg, .jpeg, .gif, .webp, .mp4, .mov or .webm (any letter case; a query string after the extension is ignored).',
 			},
 		);
 	}
 
-	const settings = {
-		...buildPlatformSettings(platform, (name, fallback) =>
-			this.getNodeParameter(name, i, fallback),
+	const getParam = (name: string, fallback: unknown) => this.getNodeParameter(name, i, fallback);
+	const settings: IDataObject = {
+		...buildPlatformSettings(
+			platform,
+			platform === 'tiktok' && this.getNode().typeVersion >= 2.1
+				? checkTikTokCompliance.call(this, getParam, i)
+				: getParam,
 		),
 		...parseJsonOption.call(this, options.extraSettings, 'Extra Settings (JSON)', i),
 		__type: platform,
 	};
+	if (platform === 'tiktok' && this.getNode().typeVersion >= 2.1) {
+		// Extra Settings (JSON) cannot bypass the TikTok rules checked above.
+		checkTikTokCompliance.call(
+			this,
+			(name, fallback) => {
+				if (name === 'tiktokPrivacy') return settings.privacy_level;
+				if (name === 'tiktokDisclose') {
+					return settings.brand_organic_toggle === true || settings.brand_content_toggle === true;
+				}
+				if (name === 'tiktokOwnBrand') return settings.brand_organic_toggle === true;
+				if (name === 'tiktokBrandedContent') return settings.brand_content_toggle === true;
+				return fallback;
+			},
+			i,
+		);
+	}
 
 	const body = buildCreatePostBody({
 		type: postType,
@@ -838,9 +905,26 @@ async function promptAction(this: Ctx, operation: string, i: number): Promise<ID
 	if (typeof options.stylePreferences === 'string' && options.stylePreferences.trim()) {
 		body.stylePreferences = options.stylePreferences.trim().slice(0, 500);
 	}
-	return toObjects(
+	const result = toObjects(
 		await postzeeApiRequest.call(this, 'POST', '/enhance-prompt', { body, itemIndex: i }),
 	);
+	const answer = result[0] ?? {};
+	if (answer.success === false || typeof answer.enhancedPrompt !== 'string') {
+		// The API answers 200 with success: false (and the original prompt) when
+		// no AI provider could enhance it. Report it instead of passing the
+		// unchanged prompt on as if it had been enhanced.
+		const reason = typeof answer.error === 'string' && answer.error ? answer.error : undefined;
+		throw new NodeApiError(
+			this.getNode(),
+			{ success: false, error: reason ?? null } as JsonObject,
+			{
+				message: 'Postzee could not enhance the prompt',
+				description: `${reason ? `${reason}. ` : ''}No credits were used. Try again in a moment, or use the original prompt.`,
+				itemIndex: i,
+			},
+		);
+	}
+	return result;
 }
 
 export async function executeOperation(

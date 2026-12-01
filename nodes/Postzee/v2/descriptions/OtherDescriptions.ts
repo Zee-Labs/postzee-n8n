@@ -252,7 +252,7 @@ export const mediaFields: INodeProperties[] = [
 		displayOptions: show('media', ['upload']),
 		hint: 'The name of the input binary field containing the file to upload',
 		description:
-			'Accepted: JPG, PNG, WEBP and GIF images up to 25 MB, MP4, MOV and WEBM videos up to 500 MB. Only JPG, PNG, GIF and MP4 files can be attached to a post.',
+			'Accepted: JPG, PNG, WEBP and GIF images up to 25 MB, MP4, MOV and WEBM videos up to 500 MB',
 	},
 ];
 

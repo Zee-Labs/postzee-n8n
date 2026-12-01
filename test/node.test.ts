@@ -30,17 +30,40 @@ describe('node description', () => {
 		assert.equal(description.usableAsTool, true);
 	});
 
-	it('shows the same parameters on 2 and 2.1, plus Simplify on 2.1 only', () => {
+	it('shows the same parameters on 2 and 2.1, plus Simplify and TikTok compliance on 2.1 only', () => {
+		const ONLY_21 = ['simplify', 'tiktokDisclose', 'tiktokLegalNotice', 'tiktokLegalNoticeBranded'];
 		const names = (version: number) =>
 			description.properties.filter((p) => shownOn(p, version)).map((p) => p.name);
-		const v2 = names(2);
-		const v21 = names(2.1);
+		const v2 = [...new Set(names(2))].sort();
+		const v21 = [...new Set(names(2.1))].sort();
 		assert.deepEqual(
-			v21.filter((name) => name !== 'simplify'),
+			v21.filter((name) => !ONLY_21.includes(name)),
 			v2,
 		);
-		assert.equal(v2.includes('simplify'), false);
-		assert.equal(v21.filter((name) => name === 'simplify').length, 3);
+		for (const name of ONLY_21) assert.equal(v2.includes(name), false, name);
+		assert.equal(names(2.1).filter((name) => name === 'simplify').length, 3);
+	});
+
+	it('has no preselected TikTok privacy on 2.1 and keeps the version 2 default', () => {
+		const privacy = description.properties.filter(
+			(p) => p.name === 'tiktokPrivacy' && (shownOn(p, 2) || shownOn(p, 2.1)),
+		);
+		assert.equal(privacy.length, 2);
+		const on2 = privacy.filter((p) => shownOn(p, 2));
+		const on21 = privacy.filter((p) => shownOn(p, 2.1));
+		assert.equal(on2.length, 1);
+		assert.equal(on21.length, 1);
+		assert.equal(on2[0].default, 'PUBLIC_TO_EVERYONE');
+		assert.equal(on21[0].default, '');
+		assert.equal(on21[0].required, true);
+		for (const name of ['tiktokComment', 'tiktokDuet', 'tiktokStitch', 'tiktokDisclose']) {
+			const property = description.properties.find((p) => p.name === name && shownOn(p, 2.1));
+			assert.equal(property?.default, false, name);
+		}
+		for (const name of ['tiktokOwnBrand', 'tiktokBrandedContent']) {
+			const property = description.properties.find((p) => p.name === name && shownOn(p, 2.1));
+			assert.deepEqual(property?.displayOptions?.show?.tiktokDisclose, [true], name);
+		}
 	});
 
 	it('never shows a version 1 parameter on version 2 nodes', () => {
@@ -318,10 +341,11 @@ describe('execute (version 2, audit round 2)', () => {
 
 	it('refuses media URLs POST /posts does not accept, before calling the API', async () => {
 		for (const path of [
-			'https://cdn.postzee.app/a.webp',
-			'https://cdn.postzee.app/a.mov',
-			'https://cdn.postzee.app/a.PNG',
-			'https://cdn.postzee.app/a.png?x=1',
+			'https://cdn.postzee.app/a.heic',
+			'https://cdn.postzee.app/a.pdf',
+			'https://cdn.postzee.app/a',
+			'https://cdn.postzee.app/.png',
+			'https://cdn.postzee.app/?file=a.png',
 		]) {
 			const { context, calls } = executeContext(
 				createPost({ media: { items: [{ id: 'm1', path }] } }),
@@ -338,7 +362,7 @@ describe('execute (version 2, audit round 2)', () => {
 	it('checks thread media too', async () => {
 		const { context, calls } = executeContext(
 			createPost({
-				options: { thread: { messages: [{ content: 'more', media: 'm2|https://cdn/b.webm' }] } },
+				options: { thread: { messages: [{ content: 'more', media: 'm2|https://cdn/b.avi' }] } },
 			}),
 			() => ok([]),
 		);
@@ -349,8 +373,21 @@ describe('execute (version 2, audit round 2)', () => {
 		assert.equal(calls.length, 0);
 	});
 
-	it('sends the Facebook link and accepts png, jpg, jpeg, gif and mp4', async () => {
-		const media = ['a.png', 'b.jpg', 'c.jpeg', 'd.gif', 'e.mp4'].map((file, n) => ({
+	it('sends the Facebook link and accepts the extensions of the API (any case, query ignored)', async () => {
+		const media = [
+			'a.png',
+			'b.jpg',
+			'c.jpeg',
+			'd.gif',
+			'e.mp4',
+			'f.webp',
+			'g.mov',
+			'h.webm',
+			'i.PNG',
+			'j.MOV',
+			'k.jpg?width=1080',
+			'l.webp#top',
+		].map((file, n) => ({
 			id: `m${n}`,
 			path: `https://cdn.postzee.app/${file}`,
 		}));
@@ -500,6 +537,142 @@ describe('execute (version 2, audit round 2)', () => {
 			items.map((item) => item.json.id),
 			['1'],
 		);
+	});
+});
+
+describe('execute (version 2.1, audit round 3)', () => {
+	const tiktokPost = (extra: IDataObject) => ({
+		__version: 2.1,
+		resource: 'post',
+		operation: 'create',
+		platform: 'tiktok',
+		channelId: { __rl: true, mode: 'list', value: 'tt1' },
+		postType: 'now',
+		content: 'Hello',
+		media: { items: [{ id: 'm1', path: 'https://cdn.postzee.app/v.mp4' }] },
+		options: {},
+		...extra,
+	});
+
+	it('requires an explicit TikTok privacy on 2.1, before calling the API', async () => {
+		const { context, calls } = executeContext(tiktokPost({}), () => ok([]));
+		await assert.rejects(
+			node.execute.call(context as unknown as IExecuteFunctions),
+			/Choose who can watch the video/,
+		);
+		assert.equal(calls.length, 0);
+	});
+
+	it('keeps the version 2 behaviour (default privacy sent by n8n)', async () => {
+		const { context, calls } = executeContext(
+			tiktokPost({ __version: 2, tiktokPrivacy: 'PUBLIC_TO_EVERYONE', tiktokBrandedContent: true }),
+			() => ok([{ postId: 'p1' }]),
+		);
+		await node.execute.call(context as unknown as IExecuteFunctions);
+		const post = ((calls[0].options.body as IDataObject).posts as IDataObject[])[0];
+		const settings = post.settings as IDataObject;
+		assert.equal(settings.privacy_level, 'PUBLIC_TO_EVERYONE');
+		assert.equal(settings.brand_content_toggle, true);
+	});
+
+	it('requires Your Brand or Branded Content when disclosure is on', async () => {
+		const { context, calls } = executeContext(
+			tiktokPost({ tiktokPrivacy: 'PUBLIC_TO_EVERYONE', tiktokDisclose: true }),
+			() => ok([]),
+		);
+		await assert.rejects(
+			node.execute.call(context as unknown as IExecuteFunctions),
+			/promotes yourself, a third party, or both/,
+		);
+		assert.equal(calls.length, 0);
+	});
+
+	it('refuses private branded content', async () => {
+		const { context, calls } = executeContext(
+			tiktokPost({ tiktokPrivacy: 'SELF_ONLY', tiktokDisclose: true, tiktokBrandedContent: true }),
+			() => ok([]),
+		);
+		await assert.rejects(
+			node.execute.call(context as unknown as IExecuteFunctions),
+			/Branded content cannot be private/,
+		);
+		assert.equal(calls.length, 0);
+	});
+
+	it('sends the brand switches only when disclosure is on', async () => {
+		for (const [disclose, expected] of [
+			[false, false],
+			[true, true],
+		] as const) {
+			const { context, calls } = executeContext(
+				tiktokPost({
+					tiktokPrivacy: 'FOLLOWER_OF_CREATOR',
+					tiktokDisclose: disclose,
+					tiktokOwnBrand: true,
+					tiktokBrandedContent: true,
+				}),
+				() => ok([{ postId: 'p1' }]),
+			);
+			await node.execute.call(context as unknown as IExecuteFunctions);
+			const post = ((calls[0].options.body as IDataObject).posts as IDataObject[])[0];
+			const settings = post.settings as IDataObject;
+			assert.equal(settings.privacy_level, 'FOLLOWER_OF_CREATOR');
+			assert.equal(settings.brand_organic_toggle, expected);
+			assert.equal(settings.brand_content_toggle, expected);
+			assert.equal(settings.comment, false);
+			assert.equal(settings.duet, false);
+			assert.equal(settings.stitch, false);
+		}
+	});
+
+	it('does not let Extra Settings (JSON) bypass the TikTok rules', async () => {
+		for (const extraSettings of [
+			'{"privacy_level": ""}',
+			'{"privacy_level": "SELF_ONLY", "brand_content_toggle": true}',
+		]) {
+			const { context, calls } = executeContext(
+				tiktokPost({ tiktokPrivacy: 'PUBLIC_TO_EVERYONE', options: { extraSettings } }),
+				() => ok([]),
+			);
+			await assert.rejects(
+				node.execute.call(context as unknown as IExecuteFunctions),
+				/TikTok Privacy|cannot be private/,
+			);
+			assert.equal(calls.length, 0);
+		}
+	});
+
+	const enhance = { resource: 'prompt', operation: 'enhance', prompt: 'a cat', mediaType: 'image' };
+
+	it('returns the enhanced prompt', async () => {
+		const { context } = executeContext(enhance, () =>
+			ok({ enhancedPrompt: 'A fluffy cat', success: true }),
+		);
+		const [items] = await node.execute.call(context as unknown as IExecuteFunctions);
+		assert.equal(items[0].json.enhancedPrompt, 'A fluffy cat');
+	});
+
+	it('throws a NodeApiError when Enhance answers success: false', async () => {
+		const { context } = executeContext(enhance, () =>
+			ok({ enhancedPrompt: 'a cat', success: false, error: 'All AI providers failed' }),
+		);
+		await assert.rejects(node.execute.call(context as unknown as IExecuteFunctions), (error) => {
+			assert.ok(error instanceof NodeApiError);
+			assert.match((error as Error).message, /could not enhance the prompt/);
+			assert.match(String((error as NodeApiError).description), /All AI providers failed/);
+			return true;
+		});
+	});
+
+	it('returns the Enhance failure as an item with Continue On Fail', async () => {
+		const { context } = executeContext(
+			enhance,
+			() => ok({ enhancedPrompt: 'a cat', success: false }),
+			true,
+		);
+		const [items] = await node.execute.call(context as unknown as IExecuteFunctions);
+		assert.match(String(items[0].json.error), /could not enhance the prompt/);
+		assert.deepEqual(items[0].pairedItem, { item: 0 });
 	});
 });
 

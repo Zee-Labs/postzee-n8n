@@ -16,9 +16,15 @@
 - Node subtitle shows "operation: resource" (for example "create: post").
 - Delete operations also return `deleted: true`.
 - Channel lists show the platform name ("Acme Store (Instagram (Facebook Business), Acme)") and are sorted by name.
-
 - Node version **2.1** (new default) adds **Simplify** to Post > Get Many, Avatar > Get and Avatar > Get Many (on by default; about 10 flat fields such as `channelName`, `platform` and `imageUrls`). Nodes saved with version 2 keep returning the full answer.
-- Post > Create checks the media URLs before calling the API: posts accept files ending in .png, .jpg, .jpeg, .gif or .mp4 (WEBP, MOV and WEBM uploads must be converted first).
+- Post > Create checks the media URLs before calling the API: posts accept files ending in .png, .jpg, .jpeg, .gif, .webp, .mp4, .mov or .webm, in any letter case, with any query string ignored (the same rule as the Postzee API). Attaching WEBP, MOV and WEBM files needs the Postzee API update of 2026-12-01; until it is live, the API refuses them.
+- Node version **2.1**, TikTok compliance in Post > Create, following TikTok's content sharing rules and the Postzee app:
+  - **TikTok Privacy** is required and has no preselected value: the creator chooses the audience of every post.
+  - **Disclose Commercial Content** switch; when on, **Your Brand**, **Branded Content** or both must be chosen. The brand switches are sent only when disclosure is on.
+  - Branded content cannot be private ("Only Me").
+  - Notices with TikTok's Music Usage Confirmation and, for branded content, Branded Content Policy.
+  - The node checks these rules before calling the API. Comments, duet and stitch stay off unless turned on.
+  - Nodes saved with version 2 are unchanged: TikTok Privacy keeps its default ("Everyone") and the two brand switches work as before.
 - **Facebook Link URL** in Post > Create (Facebook Page).
 - Channel > Get Many: the Platform filter is a list of platforms.
 - Placeholders follow the n8n style ("e.g. ...").
@@ -27,6 +33,7 @@
 
 ### Fixed
 
+- **Prompt > Enhance** fails with "Postzee could not enhance the prompt" when the API answers `success: false`, instead of returning the original prompt as if it had been enhanced. With **Continue On Fail**, the item gets an `error` field.
 - Version 1: the Facebook link URL of Create Post was no longer sent since 3.0.0. Workflows built with 2.x post the link again.
 - Avatar Type > Detect Automatically falls back to "Avatar" when the HeyGen avatar list cannot be read, instead of stopping the generation.
 

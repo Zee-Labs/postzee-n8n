@@ -46,7 +46,7 @@ n8n checks the key when you save the credential. The key is sent in the `Authori
 | **Job**      | Get Status, Wait for Completion                                                                                                                                       |
 | **Avatar**   | Create, Estimate Cost, Get, Get Many, Rename, Delete                                                                                                                  |
 | **Account**  | Get Credits                                                                                                                                                           |
-| **Prompt**   | Enhance (turn a short idea into a detailed image or video prompt)                                                                                                     |
+| **Prompt**   | Enhance (turn a short idea into a detailed image or video prompt; fails with a clear error when Postzee cannot enhance it)                                            |
 
 The image and video model lists are loaded from Postzee, so new models appear in the node without an update.
 
@@ -60,13 +60,17 @@ Pick the **Platform**, then the **Channel** (only channels of that platform are 
 
 - **Instagram**: post or story, collaborators, Trial Reels. **Facebook Page**: link with preview.
 - **YouTube**: title, privacy, tags, made for kids, altered or synthetic content.
-- **TikTok**: privacy (choose it on purpose for every post), comments, duet, stitch, own brand and branded content disclosure, made with AI, publish directly or send to the TikTok inbox.
+- **TikTok**: privacy, comments, duet, stitch, commercial content disclosure (Your Brand, Branded Content or both), made with AI, publish directly or send to the TikTok inbox. The node follows TikTok's content sharing rules, like the Postzee app:
+  - **TikTok Privacy** has no preselected value: choose who can watch every post (node version 2.1).
+  - Comments, duet and stitch are off unless you turn them on.
+  - With **Disclose Commercial Content** on, choose **Your Brand**, **Branded Content** or both. Branded content cannot be private ("Only Me"). The node stops with a clear message before calling the API when one of these rules is not met.
+  - The node shows TikTok's Music Usage Confirmation and, for branded content, the Branded Content Policy.
 - **Pinterest**: board, title and link. **Reddit**: subreddit, title, kind and flair. **Discord and Slack**: channel ID.
 - **Medium, Dev.to, Hashnode, WordPress, Listmonk**: title and the fields each one requires.
 
 Under **Options** you can add a thread or comments, Postzee tags, link shortening, a group ID and extra platform settings as JSON.
 
-Media come from **Media > Upload** or from a finished generation: use the `mediaId` and `mediaUrl` fields of the result. Posts accept media URLs ending in `.png`, `.jpg`, `.jpeg`, `.gif` or `.mp4`; Media > Upload also takes WEBP, MOV and WEBM, but convert those before attaching them to a post (the node stops with a clear message before calling the API).
+Media come from **Media > Upload** or from a finished generation: use the `mediaId` and `mediaUrl` fields of the result. Posts accept media URLs ending in `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.mp4`, `.mov` or `.webm`, in any letter case; a query string after the extension is ignored. The node stops with a clear message before calling the API when a URL has another ending.
 
 ## How long-running AI jobs work
 
@@ -114,7 +118,10 @@ With **Continue On Fail** enabled, failed items are returned with an `error` fie
 
 - Tested with n8n 2.47. Requires n8n 1.90 or later.
 - Node version 2.1 (resources and operations) is the default. Workflows created with earlier versions of this package keep their node version: 0.x to 2.x workflows stay on version 1 and 3.0.x workflows on version 2, unchanged.
-- **Simplify** (on by default in node version 2.1) returns about 10 useful fields for Post > Get Many, Avatar > Get and Avatar > Get Many. Turn it off for the full answer.
+- Node version 2.1 adds:
+  - **Simplify** (on by default), which returns about 10 useful fields for Post > Get Many, Avatar > Get and Avatar > Get Many. Turn it off for the full answer.
+  - TikTok compliance in Post > Create: **TikTok Privacy** is required with no preselected value, and the **Disclose Commercial Content** switch shows **Your Brand** and **Branded Content**.
+- Nodes saved with version 2 keep their behaviour: TikTok Privacy keeps its saved value (default "Everyone") and the two brand switches stay as they were. Add the step again from the nodes panel to use the new fields.
 - Nodes added with version 0.x of this package (node version 1) keep their names. To get action-based names, add the steps again from the nodes panel.
 
 ## Resources

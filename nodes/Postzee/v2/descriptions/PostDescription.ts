@@ -8,6 +8,20 @@ const showFor = (operation: string[], extra: Record<string, unknown[]> = {}) => 
 
 const createFor = (platforms: string[]) => showFor(['create'], { platform: platforms });
 
+/** Node versions with the TikTok compliance rules (no preselected privacy, disclosure switch). */
+const TIKTOK_COMPLIANCE_VERSION = [{ _cnd: { gte: 2.1 } }];
+
+/** TikTok parameter shown only on some node versions. */
+const tiktokFor = (versions: unknown[], extra: Record<string, unknown[]> = {}) =>
+	showFor(['create'], { platform: ['tiktok'], '@version': versions, ...extra });
+
+const TIKTOK_PRIVACY_OPTIONS = [
+	{ name: 'Everyone', value: 'PUBLIC_TO_EVERYONE' },
+	{ name: 'Friends', value: 'MUTUAL_FOLLOW_FRIENDS' },
+	{ name: 'Followers', value: 'FOLLOWER_OF_CREATOR' },
+	{ name: 'Only Me', value: 'SELF_ONLY' },
+];
+
 export const postOperations: INodeProperties[] = [
 	{
 		displayName: 'Operation',
@@ -108,7 +122,7 @@ const createFields: INodeProperties[] = [
 		default: {},
 		displayOptions: showFor(['create']),
 		description:
-			'Images or videos for the post, from Media > Upload or a finished AI generation (ID and URL). The URL must end in .png, .jpg, .jpeg, .gif or .mp4.',
+			'Images or videos for the post, from Media > Upload or a finished AI generation (ID and URL). The URL must end in .png, .jpg, .jpeg, .gif, .webp, .mp4, .mov or .webm.',
 		options: [
 			{
 				name: 'items',
@@ -306,19 +320,27 @@ const createFields: INodeProperties[] = [
 		description: 'Optional title, up to 90 characters',
 	},
 	{
+		// Node version 2 keeps its saved default so existing workflows behave the same.
 		displayName: 'TikTok Privacy',
 		name: 'tiktokPrivacy',
 		type: 'options',
-		options: [
-			{ name: 'Everyone', value: 'PUBLIC_TO_EVERYONE' },
-			{ name: 'Friends', value: 'MUTUAL_FOLLOW_FRIENDS' },
-			{ name: 'Followers', value: 'FOLLOWER_OF_CREATOR' },
-			{ name: 'Only Me', value: 'SELF_ONLY' },
-		],
+		options: TIKTOK_PRIVACY_OPTIONS,
 		default: 'PUBLIC_TO_EVERYONE',
-		displayOptions: createFor(['tiktok']),
+		displayOptions: tiktokFor([2]),
 		description:
 			'Who can watch the video. Pick it on purpose: TikTok asks creators to choose the audience of every post. Options the account does not allow are refused by TikTok.',
+	},
+	{
+		// Node version 2.1: TikTok forbids a preselected audience, so there is no default.
+		displayName: 'TikTok Privacy',
+		name: 'tiktokPrivacy',
+		type: 'options',
+		options: TIKTOK_PRIVACY_OPTIONS,
+		default: '',
+		required: true,
+		displayOptions: tiktokFor(TIKTOK_COMPLIANCE_VERSION),
+		description:
+			'Who can watch the video. Required, with no preselected value: TikTok requires the creator to choose the audience of every post. Options the account does not allow are refused by TikTok, and branded content cannot be "Only Me".',
 	},
 	{
 		displayName: 'Allow Comments',
@@ -326,7 +348,7 @@ const createFields: INodeProperties[] = [
 		type: 'boolean',
 		default: false,
 		displayOptions: createFor(['tiktok']),
-		description: 'Whether viewers can comment',
+		description: 'Whether viewers can comment. Off unless you turn it on, as TikTok requires.',
 	},
 	{
 		displayName: 'Allow Duet',
@@ -334,7 +356,7 @@ const createFields: INodeProperties[] = [
 		type: 'boolean',
 		default: false,
 		displayOptions: createFor(['tiktok']),
-		description: 'Whether viewers can make duets (videos only)',
+		description: 'Whether viewers can make duets (videos only). Off unless you turn it on.',
 	},
 	{
 		displayName: 'Allow Stitch',
@@ -342,14 +364,41 @@ const createFields: INodeProperties[] = [
 		type: 'boolean',
 		default: false,
 		displayOptions: createFor(['tiktok']),
-		description: 'Whether viewers can stitch the video (videos only)',
+		description: 'Whether viewers can stitch the video (videos only). Off unless you turn it on.',
+	},
+	{
+		displayName: 'Disclose Commercial Content',
+		name: 'tiktokDisclose',
+		type: 'boolean',
+		default: false,
+		displayOptions: tiktokFor(TIKTOK_COMPLIANCE_VERSION),
+		description:
+			'Whether the video promotes goods or services in exchange for something of value. Your video could promote yourself, a third party, or both. When on, choose Your Brand, Branded Content or both.',
+	},
+	{
+		displayName: 'Your Brand',
+		name: 'tiktokOwnBrand',
+		type: 'boolean',
+		default: false,
+		displayOptions: tiktokFor(TIKTOK_COMPLIANCE_VERSION, { tiktokDisclose: [true] }),
+		description:
+			'Whether you are promoting yourself or your own business. This content will be classified as Brand Organic and labelled "Promotional content".',
+	},
+	{
+		displayName: 'Branded Content',
+		name: 'tiktokBrandedContent',
+		type: 'boolean',
+		default: false,
+		displayOptions: tiktokFor(TIKTOK_COMPLIANCE_VERSION, { tiktokDisclose: [true] }),
+		description:
+			'Whether you are promoting another brand or a third party. This content will be classified as Branded Content and labelled "Paid partnership". Branded content cannot be private ("Only Me").',
 	},
 	{
 		displayName: 'Promotes Your Own Brand',
 		name: 'tiktokOwnBrand',
 		type: 'boolean',
 		default: false,
-		displayOptions: createFor(['tiktok']),
+		displayOptions: tiktokFor([2]),
 		description:
 			'Whether the post promotes yourself or your own business. TikTok labels it "Promotional content".',
 	},
@@ -358,7 +407,7 @@ const createFields: INodeProperties[] = [
 		name: 'tiktokBrandedContent',
 		type: 'boolean',
 		default: false,
-		displayOptions: createFor(['tiktok']),
+		displayOptions: tiktokFor([2]),
 		description:
 			'Whether the post promotes another brand or a third party. TikTok labels it "Paid partnership" and does not allow "Only Me" privacy.',
 	},
@@ -392,6 +441,25 @@ const createFields: INodeProperties[] = [
 		],
 		default: 'DIRECT_POST',
 		displayOptions: createFor(['tiktok']),
+	},
+	{
+		displayName:
+			'By posting, you agree to TikTok\'s <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank">Music Usage Confirmation</a>',
+		name: 'tiktokLegalNotice',
+		type: 'notice',
+		default: '',
+		displayOptions: tiktokFor(TIKTOK_COMPLIANCE_VERSION),
+	},
+	{
+		displayName:
+			'By posting branded content, you also agree to TikTok\'s <a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank">Branded Content Policy</a>',
+		name: 'tiktokLegalNoticeBranded',
+		type: 'notice',
+		default: '',
+		displayOptions: tiktokFor(TIKTOK_COMPLIANCE_VERSION, {
+			tiktokDisclose: [true],
+			tiktokBrandedContent: [true],
+		}),
 	},
 
 	// ── Medium ──

@@ -231,15 +231,27 @@ export interface ContentEntry {
 }
 
 /**
- * File endings POST /posts accepts for a media URL (checked by the API as a
- * plain, case-sensitive "ends with"). Uploads also accept WEBP, MOV and WEBM,
- * but those files cannot be attached to a post.
+ * File endings POST /posts accepts for a media URL: any letter case, and a
+ * query string or fragment after the extension is ignored (same rule as the
+ * API's ValidUrlExtension).
  */
-export const POST_MEDIA_EXTENSIONS: readonly string[] = ['.png', '.jpg', '.jpeg', '.gif', '.mp4'];
+export const POST_MEDIA_EXTENSIONS: readonly string[] = [
+	'png',
+	'jpg',
+	'jpeg',
+	'gif',
+	'webp',
+	'mp4',
+	'mov',
+	'webm',
+];
 
 /** Whether a media URL can be attached to a post. */
 export function isPostableMediaPath(path: string): boolean {
-	return POST_MEDIA_EXTENSIONS.some((extension) => path.endsWith(extension));
+	const fileName = path.trim().split(/[?#]/)[0].split('/').pop() ?? '';
+	const dot = fileName.lastIndexOf('.');
+	if (dot <= 0 || dot === fileName.length - 1) return false;
+	return POST_MEDIA_EXTENSIONS.includes(fileName.slice(dot + 1).toLowerCase());
 }
 
 /** Normalises the media list typed in the node (empty rows are skipped). */

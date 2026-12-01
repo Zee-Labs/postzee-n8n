@@ -119,7 +119,7 @@ With **Continue On Fail** enabled, failed items are returned with an `error` fie
 
 ## Support
 
-Open an issue in the [GitHub repository](https://github.com/lucasfreitas/postzee-n8n/issues) or write to contato@postzee.app.
+Open an issue in the [GitHub repository](https://github.com/lucasfreitas/postzee-n8n/issues) or write to support@postzee.app.
 
 ## License
 

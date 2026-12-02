@@ -35,18 +35,18 @@ n8n checks the key when you save the credential. The key is sent in the `Authori
 
 ## Operations
 
-| Resource     | Operations                                                                                                                                                            |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Post**     | Create (publish now, schedule or save as draft), Get (publication status and link), Get Many (by date range and customer), Delete, Get Trial Reel Results (Instagram) |
-| **Channel**  | Get, Get Many, Get Next Free Slot                                                                                                                                     |
-| **Customer** | Get Many                                                                                                                                                              |
-| **Media**    | Upload (JPG, PNG, WEBP, GIF up to 25 MB; MP4, MOV, WEBM up to 500 MB)                                                                                                 |
-| **Image**    | Generate (any Postzee image model, 1 to 4 images, reference images, AI avatar or influencer identity)                                                                 |
-| **Video**    | Generate (text-to-video and image-to-video models), Generate Avatar Video (HeyGen account connected to your Postzee team)                                             |
-| **Job**      | Get Status, Wait for Completion                                                                                                                                       |
-| **Avatar**   | Create, Estimate Cost, Get, Get Many, Rename, Delete                                                                                                                  |
-| **Account**  | Get Credits                                                                                                                                                           |
-| **Prompt**   | Enhance (turn a short idea into a detailed image or video prompt; fails with a clear error when Postzee cannot enhance it)                                            |
+| Resource     | Operations                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Post**     | Create (publish now, schedule or save as draft), Get (publication status and link), Get Many (by date range, team day and customer), Delete, Get Trial Reel Results (Instagram) |
+| **Channel**  | Get, Get Many, Get Next Free Slot                                                                                                                                               |
+| **Customer** | Get Many                                                                                                                                                                        |
+| **Media**    | Upload (JPG, PNG, WEBP, GIF up to 25 MB; MP4, MOV, WEBM up to 500 MB)                                                                                                           |
+| **Image**    | Generate (any Postzee image model, 1 to 4 images, reference images, AI avatar or influencer identity)                                                                           |
+| **Video**    | Generate (text-to-video and image-to-video models), Generate Avatar Video (HeyGen account connected to your Postzee team)                                                       |
+| **Job**      | Get Status, Wait for Completion                                                                                                                                                 |
+| **Avatar**   | Create, Estimate Cost, Get, Get Many, Rename, Delete                                                                                                                            |
+| **Account**  | Get Credits                                                                                                                                                                     |
+| **Prompt**   | Enhance (turn a short idea into a detailed image or video prompt; fails with a clear error when Postzee cannot enhance it)                                                      |
 
 The image and video model lists are loaded from Postzee, so new models appear in the node without an update.
 
@@ -87,6 +87,17 @@ Generation requests spend credits. The node never repeats them on its own; if yo
 
 1. **Postzee** - Image > Generate: model `Nano Banana 2`, prompt `A cozy coffee shop at sunrise, warm light`, aspect ratio `4:5`, Wait for Completion on.
 2. **Postzee** - Post > Create: platform `Instagram (Facebook Business)`, your channel, content `Good morning!`, media ID `{{ $json.mediaId }}`, media URL `{{ $json.mediaUrl }}`.
+
+### Scheduling dates and time zones
+
+Postzee reads a scheduled date in your **team's time zone** (Postzee > Settings → Preferences), not in the time zone of the workflow or of the n8n server:
+
+- `2027-01-15T09:00` (or the date picker) means 09:00 for your team, wherever n8n runs.
+- Add an offset for an exact instant: `2027-01-15T09:00-03:00`. `+00:00` means UTC.
+- An expression that returns a date (for example `{{ $now.plus({ days: 1 }) }}`) is an exact instant and is sent with its offset.
+- **Publish Now** and **As Draft** send no date.
+
+Created and listed posts include `scheduledFor`, Postzee's reading of the date (team wall clock, time zone and label). **Get Many** can list the posts of one team day with the **Day** filter (`YYYY-MM-DD`).
 
 ### Upload a file from a URL and schedule it on LinkedIn
 

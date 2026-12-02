@@ -1,5 +1,26 @@
 # Changelog - Postzee n8n Node
 
+## [3.2.0] - Unreleased
+
+Needs the Postzee API update that reads dates in the team's time zone (optional date for "now" and drafts, `scheduledFor`, `day=`). Publish it only after that update is live.
+
+### Changed
+
+- **Post > Create** sends the scheduled date in your **team's time zone** (Postzee > Settings → Preferences): the date you pick, or type as `2027-01-15T09:00`, is sent as is, with no conversion to the workflow time zone. Before 3.2.0 the node converted it from the workflow time zone to UTC, so a workflow in another zone than the team scheduled at a different hour.
+  - A date with an offset (`2027-01-15T09:00-03:00`) is an exact instant and is sent unchanged. `+00:00` means UTC.
+  - A date ending in `Z` (for example from `toISOString()`) is sent as `+00:00`, so it keeps meaning UTC.
+  - A date returned by an expression as a date object (`{{ $now.plus({ days: 1 }) }}`) is sent with its offset.
+  - A date without a time (`2027-01-15`) is refused before calling the API.
+  - Version 1 nodes follow the same rules.
+- **Publish Now** and **As Draft** no longer send a date (version 1 too).
+- Every request names the node and its version (`x-postzee-client: n8n-nodes-postzee/3.2.0`), so Postzee reads the dates of older versions as before.
+- Help text of the Date field (versions 1 and 2) explains the team time zone.
+
+### Added
+
+- **Post > Get Many**: **Day** filter (`YYYY-MM-DD`, a day in your team's time zone). Start Date and End Date are not needed when it is set.
+- Created and listed posts include `scheduledFor` from Postzee (team wall clock, time zone, offset, UTC, weekday and label), also with **Simplify** on.
+
 ## [3.1.0] - 2026-12-01
 
 ### Added

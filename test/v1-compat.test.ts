@@ -32,6 +32,12 @@ function intendedChanges(entry: ReplayCase): ReplayCase['request'] {
 	if (settings?.__type === 'farcaster') settings.__type = 'wrapcast';
 	// HeyGen ignores the emotion; 3.0.0 stopped sending it.
 	if (request.body && 'voiceEmotion' in request.body) delete request.body.voiceEmotion;
+	// 3.2.0: only a scheduled post carries a date, and a picked date is the team
+	// wall clock (the replay runs in a UTC workflow, so the picker's own "Z" goes).
+	if (request.body && post) {
+		if (request.body.type !== 'schedule') delete request.body.date;
+		else request.body.date = String(request.body.date).replace(/Z$/, '');
+	}
 	return request;
 }
 
@@ -73,10 +79,6 @@ describe('version 1 replays 2.x workflows unchanged', () => {
 			assert.deepEqual(sent.qs, expected.qs);
 			if (expected.body !== undefined) {
 				const body = JSON.parse(JSON.stringify(sent.body)) as IDataObject;
-				if (expected.body.date === '<now>') {
-					assert.match(String(body.date), /^\d{4}-\d{2}-\d{2}T/);
-					body.date = '<now>';
-				}
 				assert.deepEqual(body, expected.body);
 			}
 		});

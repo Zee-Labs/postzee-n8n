@@ -14,6 +14,7 @@ import type {
 	JsonObject,
 } from 'n8n-workflow';
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
+import { readScheduleDate } from '../shared/posts';
 import { postzeeApiRequest, type PostzeeContext } from '../shared/transport';
 import { buildMultipartBody, resolveUploadType, safeFileName } from '../shared/upload';
 
@@ -150,7 +151,8 @@ export const v1Properties: INodeProperties[] = [
 		},
 		default: '',
 		required: true,
-		description: 'Date and time to schedule the post',
+		description:
+			"Date and time in your Postzee team's time zone (Settings → Preferences), e.g. 2027-01-15T09:00. Add an offset like -03:00 for an exact instant; +00:00 means UTC.",
 	},
 	{
 		displayName: 'Platform',
@@ -1592,10 +1594,9 @@ export async function executeV1(this: IExecuteFunctions): Promise<INodeExecution
 			if (operation === 'createPost') {
 				const type = this.getNodeParameter('type', i) as string;
 				const shortLink = this.getNodeParameter('shortLink', i) as boolean;
-				const date =
-					type === 'schedule'
-						? (this.getNodeParameter('date', i) as string)
-						: new Date().toISOString();
+				// Only a scheduled post carries a date (3.2.0): the team wall clock or
+				// an exact instant, see normaliseScheduleDate.
+				const date = type === 'schedule' ? readScheduleDate.call(this, 'date', i) : undefined;
 				const selected = this.getNodeParameter('platform', i) as string;
 				const platform = PLATFORM_ALIASES[selected] ?? selected;
 				const channelId = this.getNodeParameter('channel', i) as string;
@@ -1704,7 +1705,7 @@ export async function executeV1(this: IExecuteFunctions): Promise<INodeExecution
 				const body: IDataObject = {
 					type,
 					shortLink,
-					date,
+					...(date !== undefined ? { date } : {}),
 					tags,
 					posts: [{ channel: { id: channelId }, value, group: group || '', settings }],
 				};

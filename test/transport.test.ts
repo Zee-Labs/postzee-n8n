@@ -3,6 +3,7 @@ import { NodeApiError } from 'n8n-workflow';
 
 import {
 	POSTZEE_API_BASE_URL,
+	POSTZEE_CLIENT,
 	PostzeeApiError,
 	buildRequestOptions,
 	extractApiMessage,
@@ -13,6 +14,7 @@ import {
 	postzeeApiRequest,
 } from '../nodes/Postzee/shared/transport';
 import { assert, fail, fakeContext, ok } from './helpers';
+import pkg from '../package.json';
 
 describe('buildRequestOptions', () => {
 	it('targets the public API with full responses and no automatic status errors', () => {
@@ -48,6 +50,21 @@ describe('buildRequestOptions', () => {
 			(options.headers as Record<string, string>)['Content-Type'],
 			'multipart/form-data; boundary=x',
 		);
+	});
+
+	it('names the client and its package version on every request', () => {
+		assert.equal(POSTZEE_CLIENT, `n8n-nodes-postzee/${pkg.version}`);
+		assert.equal(pkg.version, '3.2.0');
+		for (const method of ['GET', 'POST', 'DELETE'] as const) {
+			const headers = buildRequestOptions(method, '/x').headers as Record<string, string>;
+			assert.equal(headers['x-postzee-client'], 'n8n-nodes-postzee/3.2.0');
+		}
+		const upload = buildRequestOptions('POST', '/upload', {
+			body: Buffer.from('x'),
+			headers: { 'x-postzee-client': 'other', 'Content-Type': 'multipart/form-data' },
+		}).headers as Record<string, string>;
+		assert.equal(upload['x-postzee-client'], 'n8n-nodes-postzee/3.2.0');
+		assert.equal(upload['Content-Type'], 'multipart/form-data');
 	});
 
 	it('does not set any credential header itself', () => {
@@ -174,6 +191,10 @@ describe('postzeeApiRequest', () => {
 		const result = await postzeeApiRequest.call(context as never, 'GET', '/channels');
 		assert.deepEqual(result, [{ id: 'c1' }]);
 		assert.equal(calls[0].credential, 'postzeeApi');
+		assert.equal(
+			(calls[0].options.headers as Record<string, string>)['x-postzee-client'],
+			'n8n-nodes-postzee/3.2.0',
+		);
 	});
 
 	it('throws a PostzeeApiError with the status and Retry-After', async () => {

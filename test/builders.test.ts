@@ -1,10 +1,11 @@
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { assert } from './helpers';
 
 import {
 	PLATFORMS,
 	buildCreatePostBody,
 	buildPlatformSettings,
+	normaliseScheduleDate,
 	splitList,
 	toMediaList,
 	toUtcIso,
@@ -135,7 +136,7 @@ describe('platform settings', () => {
 });
 
 describe('create post body', () => {
-	it('uses the modern channel shape and the current time for "now"', () => {
+	it('uses the modern channel shape and sends no date for "now"', () => {
 		const body = buildCreatePostBody({
 			type: 'now',
 			channelId: 'ch1',
@@ -146,12 +147,10 @@ describe('create post body', () => {
 			],
 			shortLink: false,
 			tags: ['Launch'],
-			now: new Date('2026-12-01T12:00:00Z'),
 		});
 		assert.deepEqual(body, {
 			type: 'now',
 			shortLink: false,
-			date: '2026-12-01T12:00:00.000Z',
 			tags: [{ value: 'Launch', label: 'Launch' }],
 			posts: [
 				{
@@ -345,5 +344,100 @@ describe('generation requests', () => {
 		});
 		const noRefs = buildAvatarCreateBody('Bo', 'realistic', 'd2', { referenceMode: 'style' });
 		assert.deepEqual(noRefs, { name: 'Bo', renderStyle: 'realistic' });
+	});
+});
+
+describe('normaliseScheduleDate (3.2.0)', () => {
+	const fixed = (value: unknown, workflowTimeZone = 'America/Sao_Paulo') =>
+		normaliseScheduleDate(value, { fixedValue: true, workflowTimeZone });
+	const expression = (value: unknown, workflowTimeZone = 'America/Sao_Paulo') =>
+		normaliseScheduleDate(value, { fixedValue: false, workflowTimeZone });
+
+	it('sends a naive date as the team wall clock, with no conversion', () => {
+		assert.equal(fixed('2027-01-15T09:00'), '2027-01-15T09:00');
+		assert.equal(expression('2027-01-15T09:00'), '2027-01-15T09:00');
+		assert.equal(fixed('2027-01-15T09:00', 'Pacific/Auckland'), '2027-01-15T09:00');
+	});
+
+	it('keeps seconds and fractions', () => {
+		assert.equal(fixed('2027-01-15T09:00:00'), '2027-01-15T09:00:00');
+		assert.equal(expression('2027-01-15T09:00:30.123'), '2027-01-15T09:00:30.123');
+	});
+
+	it('accepts a space between the day and the time', () => {
+		assert.equal(expression('2027-01-15 09:00'), '2027-01-15T09:00');
+		assert.equal(expression('  2027-01-15 09:00:00  '), '2027-01-15T09:00:00');
+	});
+
+	it('turns Z into +00:00 (exact UTC)', () => {
+		assert.equal(expression('2027-01-15T09:00:00Z'), '2027-01-15T09:00:00+00:00');
+		assert.equal(expression('2027-01-15T09:00:00.000Z'), '2027-01-15T09:00:00.000+00:00');
+		assert.equal(expression('2027-01-15t09:00:00z'), '2027-01-15T09:00:00+00:00');
+		// A picked value whose Z is not the workflow zone is an instant too.
+		assert.equal(fixed('2027-01-15T09:00:00Z', 'America/Sao_Paulo'), '2027-01-15T09:00:00+00:00');
+	});
+
+	it('keeps numeric offsets unchanged', () => {
+		for (const value of [
+			'2027-01-15T09:00:00-03:00',
+			'2027-01-15T09:00:00+05:30',
+			'2027-01-15T09:00:00+0530',
+			'2027-01-15T09:00:00-0500',
+			'2027-01-15T09:00:00+05',
+			'2027-01-15T09:00:00 +13:00',
+			'2027-01-15T09:00:00+00:00',
+		]) {
+			assert.equal(expression(value), value);
+		}
+		assert.equal(fixed('2027-01-15T09:00:00+05:30'), '2027-01-15T09:00:00+05:30');
+	});
+
+	it("drops only the workflow zone's own offset from a picked value", () => {
+		assert.equal(fixed('2027-01-15T09:00:00-03:00'), '2027-01-15T09:00:00');
+		assert.equal(fixed('2027-07-01T09:00:00-04:00', 'America/New_York'), '2027-07-01T09:00:00');
+		assert.equal(fixed('2027-01-15T09:00:00-05:00', 'America/New_York'), '2027-01-15T09:00:00');
+		assert.equal(fixed('2027-01-15T09:00:00+13:00', 'Pacific/Auckland'), '2027-01-15T09:00:00');
+		assert.equal(fixed('2027-01-15T09:00:00Z', 'UTC'), '2027-01-15T09:00:00');
+		// Both readings of a fall-back hour are the zone's own offsets.
+		assert.equal(fixed('2027-11-07T01:30:00-04:00', 'America/New_York'), '2027-11-07T01:30:00');
+		assert.equal(fixed('2027-11-07T01:30:00-05:00', 'America/New_York'), '2027-11-07T01:30:00');
+		assert.equal(
+			fixed('2027-01-15T09:00:00-04:00', 'America/New_York'),
+			'2027-01-15T09:00:00-04:00',
+		);
+		assert.equal(fixed('2027-01-15T09:00:00-03:00', 'Not/AZone'), '2027-01-15T09:00:00-03:00');
+		// From an expression the same offset is an instant and stays.
+		assert.equal(expression('2027-01-15T09:00:00-03:00'), '2027-01-15T09:00:00-03:00');
+	});
+
+	it('sends Luxon DateTime and Date values as ISO with offset, never a bare Z', () => {
+		const luxon = (iso: string) => ({ isLuxonDateTime: true, toISO: () => iso });
+		assert.equal(fixed(luxon('2027-01-15T09:00:00.000-03:00')), '2027-01-15T09:00:00-03:00');
+		assert.equal(fixed(luxon('2027-01-15T12:00:00.000Z')), '2027-01-15T12:00:00+00:00');
+		assert.equal(fixed(luxon('2027-01-15T12:00:00.250Z')), '2027-01-15T12:00:00.250+00:00');
+		assert.equal(fixed(new Date('2027-01-15T12:00:00Z')), '2027-01-15T12:00:00+00:00');
+		assert.equal(fixed(new Date('2027-01-15T12:00:00.250Z')), '2027-01-15T12:00:00.250+00:00');
+		assert.equal(
+			expression('[DateTime: 2027-01-15T09:00:00.000-03:00]'),
+			'2027-01-15T09:00:00.000-03:00',
+		);
+	});
+
+	it('refuses empty, date-only and unreadable values', () => {
+		for (const value of ['', '   ', undefined, null]) {
+			assert.throws(() => fixed(value));
+		}
+		expect(() => fixed('2027-01-15')).toThrow(/has no time/);
+		for (const value of [
+			'tomorrow',
+			'now',
+			'15/01/2027 09:00',
+			'2027-01-15T9:00',
+			42,
+			new Date('x'),
+		]) {
+			assert.throws(() => expression(value));
+		}
+		expect(() => fixed({ toISO: () => null })).toThrow();
 	});
 });

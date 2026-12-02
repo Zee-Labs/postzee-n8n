@@ -101,7 +101,8 @@ const createFields: INodeProperties[] = [
 		default: '',
 		required: true,
 		displayOptions: showFor(['create'], { postType: ['schedule'] }),
-		description: 'When to publish. Dates without a time zone use the workflow time zone.',
+		description:
+			"Date and time in your Postzee team's time zone (Settings → Preferences), e.g. 2027-01-15T09:00. Add an offset like -03:00 for an exact instant; +00:00 means UTC.",
 	},
 	{
 		displayName: 'Content',
@@ -886,18 +887,17 @@ export const postFields: INodeProperties[] = [
 		name: 'startDate',
 		type: 'dateTime',
 		default: '',
-		required: true,
 		displayOptions: showFor(['getAll']),
-		description: 'Start of the period. Dates without a time zone use the workflow time zone.',
+		description:
+			'Start of the period. Dates without a time zone use the workflow time zone. Not needed when the Day filter is set.',
 	},
 	{
 		displayName: 'End Date',
 		name: 'endDate',
 		type: 'dateTime',
 		default: '',
-		required: true,
 		displayOptions: showFor(['getAll']),
-		description: 'End of the period',
+		description: 'End of the period. Not needed when the Day filter is set.',
 	},
 	{
 		displayName: 'Return All',
@@ -933,6 +933,16 @@ export const postFields: INodeProperties[] = [
 				default: '',
 				description:
 					'Only posts of channels assigned to this customer. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+			},
+			{
+				displayName: 'Day',
+				name: 'day',
+				type: 'dateTime',
+				typeOptions: { dateOnly: true },
+				default: '',
+				placeholder: 'e.g. 2027-01-15',
+				description:
+					"Only posts of this day in your Postzee team's time zone (Settings → Preferences), as YYYY-MM-DD. Start Date and End Date are then not needed.",
 			},
 		],
 	},

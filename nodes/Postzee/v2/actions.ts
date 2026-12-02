@@ -5,6 +5,7 @@ import {
 	buildCreatePostBody,
 	buildPlatformSettings,
 	isPostableMediaPath,
+	readScheduleDate,
 	splitList,
 	toMediaList,
 	toUtcIso,
@@ -65,6 +66,8 @@ export function simplifyPost(post: IDataObject): IDataObject {
 		channelId: channel.id ?? null,
 		channelName: channel.name ?? null,
 		platform: channel.platform ?? null,
+		// The date as Postzee reads it (team wall clock, time zone, label), as sent.
+		...(post.scheduledFor !== undefined ? { scheduledFor: post.scheduledFor } : {}),
 	};
 }
 
@@ -158,6 +161,10 @@ function readDate(this: Ctx, name: string, i: number): string {
 	if (!text) {
 		throw new NodeOperationError(this.getNode(), `The parameter "${name}" is required`, {
 			itemIndex: i,
+			description:
+				name === 'startDate' || name === 'endDate'
+					? 'Set Start Date and End Date, or add the Day filter.'
+					: undefined,
 		});
 	}
 	try {
@@ -165,6 +172,25 @@ function readDate(this: Ctx, name: string, i: number): string {
 	} catch {
 		throw new NodeOperationError(this.getNode(), `"${text}" is not a valid date`, { itemIndex: i });
 	}
+}
+
+/** Reads the optional Day filter (YYYY-MM-DD, a day in the team's time zone). */
+function readDay(this: Ctx, value: unknown, i: number): string {
+	let text = '';
+	if (typeof value === 'string') text = value.trim();
+	else if (value && typeof (value as { toISODate?: () => string }).toISODate === 'function') {
+		text = (value as { toISODate: () => string }).toISODate();
+	}
+	if (!text) return '';
+	// The date picker of older n8n versions adds a time: only the day counts.
+	const match = /^(\d{4}-\d{2}-\d{2})(?:[T ].*)?$/.exec(text);
+	if (!match) {
+		throw new NodeOperationError(this.getNode(), `"${text}" is not a valid day`, {
+			itemIndex: i,
+			description: 'Use the format YYYY-MM-DD, for example 2027-01-15.',
+		});
+	}
+	return match[1];
 }
 
 function isCancelled(this: Ctx): boolean {
@@ -354,7 +380,7 @@ async function postCreate(this: Ctx, i: number): Promise<IDataObject[]> {
 
 	const body = buildCreatePostBody({
 		type: postType,
-		date: postType === 'schedule' ? readDate.call(this, 'date', i) : undefined,
+		date: postType === 'schedule' ? readScheduleDate.call(this, 'date', i) : undefined,
 		channelId,
 		settings,
 		entries,
@@ -369,10 +395,15 @@ async function postCreate(this: Ctx, i: number): Promise<IDataObject[]> {
 
 async function postGetAll(this: Ctx, i: number): Promise<IDataObject[]> {
 	const filters = this.getNodeParameter('filters', i, {}) as IDataObject;
-	const qs: IDataObject = {
-		startDate: readDate.call(this, 'startDate', i),
-		endDate: readDate.call(this, 'endDate', i),
-	};
+	const day = readDay.call(this, filters.day, i);
+	// A day asks Postzee for the posts of that day in the team's time zone; the
+	// period is then not needed.
+	const qs: IDataObject = day
+		? { day }
+		: {
+				startDate: readDate.call(this, 'startDate', i),
+				endDate: readDate.call(this, 'endDate', i),
+			};
 	if (filters.customer) qs.customer = filters.customer;
 	const response = (await postzeeApiRequest.call(this, 'GET', '/posts', {
 		qs,

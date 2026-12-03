@@ -152,7 +152,7 @@ export const v1Properties: INodeProperties[] = [
 		default: '',
 		required: true,
 		description:
-			"Date and time in your Postzee team's time zone (Settings → Preferences), e.g. 2027-01-15T09:00. Add an offset like -03:00 for an exact instant; +00:00 means UTC.",
+			"Date and time in your Postzee team's time zone (Settings → Preferences), e.g. 2027-01-15T09:00. A value with an offset (-03:00, +00:00 or Z for UTC) is always sent as that exact instant, also when it is the workflow's own offset. Expressions such as {{ $now.plus({ days: 1 }) }} carry the workflow time zone's offset; for the team's local time, drop it: {{ $now.plus({ days: 1 }).set({ hour: 9, minute: 0 }).toFormat(\"yyyy-MM-dd'T'HH:mm\") }}.",
 	},
 	{
 		displayName: 'Platform',

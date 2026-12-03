@@ -7,9 +7,9 @@ Needs the Postzee API update that reads dates in the team's time zone (optional 
 ### Changed
 
 - **Post > Create** sends the scheduled date in your **team's time zone** (Postzee > Settings → Preferences): the date you pick, or type as `2027-01-15T09:00`, is sent as is, with no conversion to the workflow time zone. Before 3.2.0 the node converted it from the workflow time zone to UTC, so a workflow in another zone than the team scheduled at a different hour.
-  - A date with an offset (`2027-01-15T09:00-03:00`) is an exact instant and is sent unchanged. `+00:00` means UTC.
+  - A date with an offset (`2027-01-15T09:00-03:00`) is an exact instant and is sent unchanged, even when the offset is the workflow's own. `+00:00` means UTC.
   - A date ending in `Z` (for example from `toISOString()`) is sent as `+00:00`, so it keeps meaning UTC.
-  - A date returned by an expression as a date object (`{{ $now.plus({ days: 1 }) }}`) is sent with its offset.
+  - A date returned by an expression as a date object (`{{ $now.plus({ days: 1 }) }}`) is sent with its offset (the workflow time zone's). For the team's local time from an expression, format it without an offset: `{{ $now.plus({ days: 1 }).set({ hour: 9, minute: 0 }).toFormat("yyyy-MM-dd'T'HH:mm") }}`.
   - A date without a time (`2027-01-15`) is refused before calling the API.
   - Version 1 nodes follow the same rules.
 - **Publish Now** and **As Draft** no longer send a date (version 1 too).

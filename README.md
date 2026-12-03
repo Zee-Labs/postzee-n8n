@@ -94,7 +94,8 @@ Postzee reads a scheduled date in your **team's time zone** (Postzee > Settings 
 
 - `2027-01-15T09:00` (or the date picker) means 09:00 for your team, wherever n8n runs.
 - Add an offset for an exact instant: `2027-01-15T09:00-03:00`. `+00:00` means UTC.
-- An expression that returns a date (for example `{{ $now.plus({ days: 1 }) }}`) is an exact instant and is sent with its offset.
+- An offset is always kept, even when it is the workflow's own offset (a typed `2027-01-15T09:00-03:00` in a São Paulo workflow is still that exact instant). `Z` is sent as `+00:00`.
+- An expression that returns a date (for example `{{ $now.plus({ days: 1 }) }}`) is an exact instant and is sent with its offset, which is the **workflow's** time zone offset. When the workflow and the team are in different zones, `{{ $now.plus({ days: 1 }).set({ hour: 9 }) }}` is 09:00 in the workflow zone, not for the team. For 09:00 team time, send the date without an offset: `{{ $now.plus({ days: 1 }).set({ hour: 9, minute: 0 }).toFormat("yyyy-MM-dd'T'HH:mm") }}`.
 - **Publish Now** and **As Draft** send no date.
 
 Created and listed posts include `scheduledFor`, Postzee's reading of the date (team wall clock, time zone and label). **Get Many** can list the posts of one team day with the **Day** filter (`YYYY-MM-DD`).

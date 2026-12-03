@@ -326,26 +326,8 @@ export function toUtcIso(value: string, timeZone: string): string {
 /** Error raised by normaliseScheduleDate; the message is shown to the user. */
 export class ScheduleDateError extends Error {}
 
-export interface ScheduleDateOptions {
-	/**
-	 * Whether the value was typed or picked in the parameter (not computed by an
-	 * expression). Only such values may lose an offset (see below).
-	 */
-	fixedValue?: boolean;
-	/** The workflow time zone (IANA), used to recognise the picker's own offset. */
-	workflowTimeZone?: string;
-}
-
 const SCHEDULE_DATE =
 	/^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?)(?:\s*(Z|[+-]\d{2}(?::?\d{2})?))?$/i;
-
-/** "+05:30", "-0300", "+05", "Z" -> minutes east of UTC. */
-function offsetToMinutes(offset: string): number {
-	if (/^z$/i.test(offset)) return 0;
-	const sign = offset.startsWith('-') ? -1 : 1;
-	const digits = offset.slice(1).replace(':', '');
-	return sign * (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2, 4) || '0'));
-}
 
 function isLuxonDateTime(value: unknown): value is { toISO: () => string | null } {
 	return (
@@ -374,27 +356,24 @@ function isLuxonDateTime(value: unknown): value is { toISO: () => string | null 
  *   is sent as ISO with its offset (`+00:00` instead of `Z`).
  * - The n8n date picker stores the digits the user clicked, without an offset
  *   (`YYYY-MM-DDTHH:mm:ss` in n8n 1.x and 2.x). Those digits are exactly the
- *   team wall clock the user means, so they are sent untouched. Should a picked
- *   (non-expression) value ever carry the workflow time zone's own offset (as
- *   some n8n versions or imported workflows do), that offset is the picker
- *   reading the digits in the workflow zone, not a choice of the user: it is
- *   dropped so the digits stay the team wall clock. Any other offset is kept.
+ *   team wall clock the user means, so they are sent untouched.
+ * - An offset is never dropped, whether typed or computed: the help text
+ *   promises that `-03:00` is an exact instant and `+00:00` is UTC, and
+ *   dropping one would silently move the post when the workflow and the team
+ *   are in different zones.
  *
  * Throws ScheduleDateError for an empty value, a date without a time or an
  * unreadable value.
  */
-export function normaliseScheduleDate(value: unknown, options: ScheduleDateOptions = {}): string {
+export function normaliseScheduleDate(value: unknown): string {
 	let text: string;
-	let fixedValue = options.fixedValue === true;
 	if (value instanceof Date) {
 		if (Number.isNaN(value.getTime())) throw new ScheduleDateError('The date is not valid');
 		text = value.toISOString().replace(/\.000Z$/, 'Z');
-		fixedValue = false;
 	} else if (isLuxonDateTime(value)) {
 		const iso = value.toISO();
 		if (!iso) throw new ScheduleDateError('The date is not valid');
 		text = iso.replace(/\.000(?=Z|[+-])/, '');
-		fixedValue = false;
 	} else if (typeof value === 'string') {
 		// A DateTime mixed with text in an expression reads "[DateTime: 2027-...]".
 		text = value.trim().replace(/^\[DateTime: (.*)\]$/, '$1');
@@ -416,22 +395,6 @@ export function normaliseScheduleDate(value: unknown, options: ScheduleDateOptio
 	const wallClock = `${day}T${time}`;
 	if (!offset) return wallClock;
 
-	if (fixedValue && options.workflowTimeZone) {
-		// The offset is the workflow zone's own when that zone has this offset at
-		// the instant it denotes (exact around daylight saving changes too).
-		const [y, mo, d] = day.split('-').map(Number);
-		const [h, mi] = time.split(':').map(Number);
-		const given = offsetToMinutes(offset);
-		const instant = Date.UTC(y, mo - 1, d, h, mi) - given * 60000;
-		let isWorkflowOffset = false;
-		try {
-			isWorkflowOffset = zoneOffsetMinutes(instant, options.workflowTimeZone) === given;
-		} catch {
-			// Unknown workflow zone: keep the offset.
-		}
-		if (isWorkflowOffset) return wallClock;
-	}
-
 	if (/^z$/i.test(offset)) return `${wallClock}+00:00`;
 	return text;
 }
@@ -442,12 +405,8 @@ export function normaliseScheduleDate(value: unknown, options: ScheduleDateOptio
  */
 export function readScheduleDate(this: IExecuteFunctions, name: string, i: number): string {
 	const raw = this.getNodeParameter(name, i, '') as unknown;
-	const stored = this.getNode().parameters?.[name];
 	try {
-		return normaliseScheduleDate(raw, {
-			fixedValue: !(typeof stored === 'string' && stored.startsWith('=')),
-			workflowTimeZone: this.getTimezone(),
-		});
+		return normaliseScheduleDate(raw);
 	} catch (error) {
 		// normaliseScheduleDate only throws ScheduleDateError (a message for the user).
 		throw new NodeOperationError(this.getNode(), (error as Error).message, {

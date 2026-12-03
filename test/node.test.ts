@@ -273,14 +273,19 @@ describe('execute (version 2)', () => {
 			}
 		});
 
-		it("drops the workflow zone's own offset from a picked value", async () => {
-			const body = await sentBody({
-				postType: 'schedule',
-				date: '2027-01-15T09:00:00-05:00',
-				__timezone: 'America/New_York',
-				__stored: { date: '2027-01-15T09:00:00-05:00' },
-			});
-			assert.equal(body.date, '2027-01-15T09:00:00');
+		it("keeps a typed offset even when it is the workflow zone's own", async () => {
+			for (const [zone, date] of [
+				['America/New_York', '2027-01-15T09:00:00-05:00'],
+				['UTC', '2027-01-15T09:00:00+00:00'],
+			]) {
+				const body = await sentBody({
+					postType: 'schedule',
+					date,
+					__timezone: zone,
+					__stored: { date },
+				});
+				assert.equal(body.date, date, zone);
+			}
 		});
 
 		it('keeps the instant of an expression: offset unchanged, Z as +00:00', async () => {

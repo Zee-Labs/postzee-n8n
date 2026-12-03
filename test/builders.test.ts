@@ -348,15 +348,13 @@ describe('generation requests', () => {
 });
 
 describe('normaliseScheduleDate (3.2.0)', () => {
-	const fixed = (value: unknown, workflowTimeZone = 'America/Sao_Paulo') =>
-		normaliseScheduleDate(value, { fixedValue: true, workflowTimeZone });
-	const expression = (value: unknown, workflowTimeZone = 'America/Sao_Paulo') =>
-		normaliseScheduleDate(value, { fixedValue: false, workflowTimeZone });
+	// Typed/picked and expression values follow the same rules.
+	const fixed = (value: unknown) => normaliseScheduleDate(value);
+	const expression = (value: unknown) => normaliseScheduleDate(value);
 
 	it('sends a naive date as the team wall clock, with no conversion', () => {
 		assert.equal(fixed('2027-01-15T09:00'), '2027-01-15T09:00');
 		assert.equal(expression('2027-01-15T09:00'), '2027-01-15T09:00');
-		assert.equal(fixed('2027-01-15T09:00', 'Pacific/Auckland'), '2027-01-15T09:00');
 	});
 
 	it('keeps seconds and fractions', () => {
@@ -373,8 +371,8 @@ describe('normaliseScheduleDate (3.2.0)', () => {
 		assert.equal(expression('2027-01-15T09:00:00Z'), '2027-01-15T09:00:00+00:00');
 		assert.equal(expression('2027-01-15T09:00:00.000Z'), '2027-01-15T09:00:00.000+00:00');
 		assert.equal(expression('2027-01-15t09:00:00z'), '2027-01-15T09:00:00+00:00');
-		// A picked value whose Z is not the workflow zone is an instant too.
-		assert.equal(fixed('2027-01-15T09:00:00Z', 'America/Sao_Paulo'), '2027-01-15T09:00:00+00:00');
+		// A typed Z is exact UTC too.
+		assert.equal(fixed('2027-01-15T09:00:00Z'), '2027-01-15T09:00:00+00:00');
 	});
 
 	it('keeps numeric offsets unchanged', () => {
@@ -392,22 +390,13 @@ describe('normaliseScheduleDate (3.2.0)', () => {
 		assert.equal(fixed('2027-01-15T09:00:00+05:30'), '2027-01-15T09:00:00+05:30');
 	});
 
-	it("drops only the workflow zone's own offset from a picked value", () => {
-		assert.equal(fixed('2027-01-15T09:00:00-03:00'), '2027-01-15T09:00:00');
-		assert.equal(fixed('2027-07-01T09:00:00-04:00', 'America/New_York'), '2027-07-01T09:00:00');
-		assert.equal(fixed('2027-01-15T09:00:00-05:00', 'America/New_York'), '2027-01-15T09:00:00');
-		assert.equal(fixed('2027-01-15T09:00:00+13:00', 'Pacific/Auckland'), '2027-01-15T09:00:00');
-		assert.equal(fixed('2027-01-15T09:00:00Z', 'UTC'), '2027-01-15T09:00:00');
-		// Both readings of a fall-back hour are the zone's own offsets.
-		assert.equal(fixed('2027-11-07T01:30:00-04:00', 'America/New_York'), '2027-11-07T01:30:00');
-		assert.equal(fixed('2027-11-07T01:30:00-05:00', 'America/New_York'), '2027-11-07T01:30:00');
-		assert.equal(
-			fixed('2027-01-15T09:00:00-04:00', 'America/New_York'),
-			'2027-01-15T09:00:00-04:00',
-		);
-		assert.equal(fixed('2027-01-15T09:00:00-03:00', 'Not/AZone'), '2027-01-15T09:00:00-03:00');
-		// From an expression the same offset is an instant and stays.
-		assert.equal(expression('2027-01-15T09:00:00-03:00'), '2027-01-15T09:00:00-03:00');
+	it('never drops an offset from a typed value (the help text promises an exact instant)', () => {
+		assert.equal(fixed('2027-01-15T09:00:00-03:00'), '2027-01-15T09:00:00-03:00');
+		assert.equal(fixed('2027-01-15T09:00-03:00'), '2027-01-15T09:00-03:00');
+		assert.equal(fixed('2027-11-07T01:30:00-04:00'), '2027-11-07T01:30:00-04:00');
+		assert.equal(fixed('2027-11-07T01:30:00-05:00'), '2027-11-07T01:30:00-05:00');
+		assert.equal(fixed('2027-01-15T09:00:00+00:00'), '2027-01-15T09:00:00+00:00');
+		assert.equal(fixed('2027-01-15T09:00Z'), '2027-01-15T09:00+00:00');
 	});
 
 	it('sends Luxon DateTime and Date values as ISO with offset, never a bare Z', () => {

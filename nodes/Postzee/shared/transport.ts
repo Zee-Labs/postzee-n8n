@@ -187,7 +187,7 @@ export function mapPostzeeError(
 	} else if (statusCode === 409 && apiCode === 'post_published') {
 		message = 'This post is already live on the social network';
 		description =
-			'Postzee never deletes posts from the social networks. Turn on "Remove From Calendar Only (Published Posts)" to remove it from Postzee only; it stays live on the network.';
+			'Postzee never deletes posts from the social networks. To remove it from Postzee only (it stays live on the network), turn on "Remove From Calendar Only (Published Posts)" in Post > Delete (node version 2 and later).';
 	} else if (statusCode === 409 && apiCode === 'post_publishing') {
 		message = 'This post is being published right now';
 		description = 'Try again in a minute.';

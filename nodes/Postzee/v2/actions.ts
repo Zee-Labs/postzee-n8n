@@ -470,7 +470,14 @@ async function channelAction(this: Ctx, operation: string, i: number): Promise<I
 		const response = (await postzeeApiRequest.call(this, 'GET', `/find-slot/${channelId}`, {
 			itemIndex: i,
 		})) as IDataObject;
-		return [{ channelId: decodeURIComponent(channelId), ...response }];
+		// `date` is the slot in UTC without an offset (deprecated). From 3.2.0 a
+		// date without an offset is read in the team's time zone, so mapping it
+		// into Post > Create would move the post. Return the same UTC moment with
+		// its "Z" instead (Create sends it as +00:00, the exact instant); `local`
+		// is the team wall clock to use.
+		const slot: IDataObject = { ...response };
+		if (typeof response.utc === 'string' && response.utc) slot.date = response.utc;
+		return [{ channelId: decodeURIComponent(channelId), ...slot }];
 	}
 	throw new NodeOperationError(this.getNode(), `Unknown channel operation "${operation}"`, {
 		itemIndex: i,

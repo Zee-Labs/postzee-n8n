@@ -239,6 +239,30 @@ describe('execute (version 2)', () => {
 		assert.deepEqual(post.settings, { __type: 'linkedin' });
 	});
 
+	it('returns the free slot date as an exact UTC moment, safe to map into Create', async () => {
+		const { context } = executeContext(
+			{ resource: 'channel', operation: 'getFreeSlot', channelId: 'ch1' },
+			() =>
+				ok({
+					date: '2026-12-16T10:00:00',
+					local: '2026-12-16T07:00',
+					timezone: 'America/Sao_Paulo',
+					utcOffset: '-03:00',
+					utc: '2026-12-16T10:00:00.000Z',
+				}),
+		);
+		const [items] = await node.execute.call(context as unknown as IExecuteFunctions);
+		assert.equal(items[0].json.date, '2026-12-16T10:00:00.000Z');
+		assert.equal(items[0].json.local, '2026-12-16T07:00');
+		// An older API without `utc` keeps its answer unchanged.
+		const legacy = executeContext(
+			{ resource: 'channel', operation: 'getFreeSlot', channelId: 'ch1' },
+			() => ok({ date: '2026-12-16T10:00:00' }),
+		);
+		const [old] = await node.execute.call(legacy.context as unknown as IExecuteFunctions);
+		assert.equal(old[0].json.date, '2026-12-16T10:00:00');
+	});
+
 	describe('Post > Create date (3.2.0)', () => {
 		const create = (extra: IDataObject) =>
 			executeContext(

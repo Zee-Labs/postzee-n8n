@@ -13,6 +13,7 @@ Needs the Postzee API update that reads dates in the team's time zone (optional 
   - A date without a time (`2027-01-15`) is refused before calling the API.
   - Version 1 nodes follow the same rules.
 - **Publish Now** and **As Draft** no longer send a date (version 1 too).
+- **Channel > Get Next Free Slot** returns `date` as the exact UTC moment (`2026-12-16T10:00:00.000Z`) instead of a UTC time without an offset, so mapping it into **Post > Create** keeps the same moment. The new `local` field is the slot in your team's time zone.
 - Every request names the node and its version (`x-postzee-client: n8n-nodes-postzee/3.2.0`), so Postzee reads the dates of older versions as before.
 - Help text of the Date field (versions 1 and 2) explains the team time zone.
 

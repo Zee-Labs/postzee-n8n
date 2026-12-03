@@ -432,8 +432,10 @@ async function postAction(this: Ctx, operation: string, i: number): Promise<IDat
 		);
 	}
 	if (operation === 'delete') {
+		const calendarOnly = this.getNodeParameter('removeFromCalendarOnly', i, false) === true;
 		const response = await postzeeApiRequest.call(this, 'DELETE', `/posts/${postId}`, {
 			itemIndex: i,
+			...(calendarOnly ? { qs: { removeFromCalendarOnly: 'true' } } : {}),
 		});
 		const result = toObjects(response)[0];
 		return [{ ...result, success: true, deleted: true, postId: decodeURIComponent(postId) }];

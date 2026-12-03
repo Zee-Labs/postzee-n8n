@@ -2,7 +2,7 @@
 
 ## [3.2.0] - Unreleased
 
-Needs the Postzee API update that reads dates in the team's time zone (optional date for "now" and drafts, `scheduledFor`, `day=`). Publish it only after that update is live.
+Needs the Postzee API update that reads dates in the team's time zone (optional date for "now" and drafts, `scheduledFor`, `day=`) and the post delete update (`removeFromCalendarOnly`). Publish it only after both are live.
 
 ### Changed
 
@@ -16,9 +16,11 @@ Needs the Postzee API update that reads dates in the team's time zone (optional 
 - **Channel > Get Next Free Slot** returns `date` as the exact UTC moment (`2026-12-16T10:00:00.000Z`) instead of a UTC time without an offset, so mapping it into **Post > Create** keeps the same moment. The new `local` field is the slot in your team's time zone.
 - Every request names the node and its version (`x-postzee-client: n8n-nodes-postzee/3.2.0`), so Postzee reads the dates of older versions as before.
 - Help text of the Date field (versions 1 and 2) explains the team time zone.
+- **Post > Delete** deletes the post on every channel it was scheduled to at the same time (as in the Postzee calendar) and returns which channels and time were removed. A post being published at that moment answers "This post is being published right now", and deleting it again answers `status: "already_deleted"` instead of an error.
 
 ### Added
 
+- **Post > Delete**: **Remove From Calendar Only (Published Posts)** option. A post already live on a social network is never deleted there: with the option on, it only leaves the Postzee calendar; with it off, deleting it fails with "This post is already live on the social network".
 - **Post > Get Many**: **Day** filter (`YYYY-MM-DD`, a day in your team's time zone). Start Date and End Date are not needed when it is set.
 - Created and listed posts include `scheduledFor` from Postzee (team wall clock, time zone, offset, UTC, weekday and label), also with **Simplify** on.
 

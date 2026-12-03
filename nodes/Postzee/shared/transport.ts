@@ -184,6 +184,13 @@ export function mapPostzeeError(
 	} else if (statusCode === 404) {
 		message = 'The requested Postzee resource was not found';
 		description = apiMessage ?? 'Check the ID. It may have been deleted or belong to another team.';
+	} else if (statusCode === 409 && apiCode === 'post_published') {
+		message = 'This post is already live on the social network';
+		description =
+			'Postzee never deletes posts from the social networks. Turn on "Remove From Calendar Only (Published Posts)" to remove it from Postzee only; it stays live on the network.';
+	} else if (statusCode === 409 && apiCode === 'post_publishing') {
+		message = 'This post is being published right now';
+		description = 'Try again in a minute.';
 	} else if (statusCode === 406) {
 		message = 'This option is not available on your current Postzee plan';
 		description = apiMessage ?? `See ${POSTZEE_BILLING_URL}.`;
@@ -216,7 +223,7 @@ export function mapPostzeeError(
 	const bodyObj = asObject(body);
 	if (bodyObj) {
 		// Keep only the safe, user-facing parts of the answer.
-		for (const key of ['params', 'detail', 'url', 'maxBytes', 'gotBytes'] as const) {
+		for (const key of ['params', 'detail', 'url', 'maxBytes', 'gotBytes', 'publishedChannels'] as const) {
 			if (bodyObj[key] !== undefined) raw[key] = bodyObj[key] as JsonObject[keyof JsonObject];
 		}
 	}

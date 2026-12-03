@@ -39,7 +39,7 @@ export const postOperations: INodeProperties[] = [
 			{
 				name: 'Delete',
 				value: 'delete',
-				description: 'Delete a post and the other posts of its group',
+				description: 'Delete a scheduled post, draft or failed post on every channel of its send',
 				action: 'Delete a post',
 			},
 			{
@@ -875,11 +875,20 @@ export const postFields: INodeProperties[] = [
 	},
 	{
 		displayName:
-			'This deletes every post of the same group (for example the same message on several channels)',
+			'This deletes the post on every channel it was scheduled to at the same time. Postzee never deletes a post that is already live on a social network.',
 		name: 'deleteNotice',
 		type: 'notice',
 		default: '',
 		displayOptions: showFor(['delete']),
+	},
+	{
+		displayName: 'Remove From Calendar Only (Published Posts)',
+		name: 'removeFromCalendarOnly',
+		type: 'boolean',
+		default: false,
+		displayOptions: showFor(['delete']),
+		description:
+			'Whether to remove a post that is already published from the Postzee calendar. It stays live on the social network. When off, deleting a published post fails with "already live".',
 	},
 
 	{

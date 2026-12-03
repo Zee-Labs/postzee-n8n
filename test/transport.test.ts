@@ -121,6 +121,23 @@ describe('mapPostzeeError', () => {
 		);
 	});
 
+	it('maps the delete refusals (409) to what to do in the node', () => {
+		const live = mapPostzeeError(409, {
+			code: 'post_published',
+			message: 'This post is already live on the social network. ...',
+			publishedChannels: [{ id: 'c1', name: 'IG', platform: 'instagram' }],
+		});
+		assert.match(live.message, /already live/);
+		assert.match(live.description, /Remove From Calendar Only \(Published Posts\)/);
+		assert.equal(live.apiCode, 'post_published');
+		assert.deepEqual(live.raw.publishedChannels, [{ id: 'c1', name: 'IG', platform: 'instagram' }]);
+		const running = mapPostzeeError(409, { code: 'post_publishing', message: 'x' });
+		assert.match(running.message, /being published right now/);
+		assert.match(running.description, /Try again in a minute/);
+		// Another 409 keeps the API message.
+		assert.equal(mapPostzeeError(409, { message: 'Other conflict' }).message, 'Other conflict');
+	});
+
 	it('maps plan limits, forbidden, not found and file errors', () => {
 		const plan = mapPostzeeError(402, {
 			message: 'You have reached the maximum number of posts for your subscription.',

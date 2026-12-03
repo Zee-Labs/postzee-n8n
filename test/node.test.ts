@@ -419,6 +419,38 @@ describe('execute (version 2)', () => {
 		assert.deepEqual(older.calls[0].options.qs, { day: '2027-01-15' });
 	});
 
+	it('deletes a post; Remove From Calendar Only sends removeFromCalendarOnly=true', async () => {
+		const plain = executeContext({ resource: 'post', operation: 'delete', postId: 'p 1' }, () =>
+			ok({ deleted: true, status: 'deleted', postIds: ['p 1'] }),
+		);
+		const [[item]] = await node.execute.call(plain.context as unknown as IExecuteFunctions);
+		assert.equal(plain.calls[0].options.method, 'DELETE');
+		assert.equal(plain.calls[0].options.url, '/posts/p%201');
+		assert.equal(plain.calls[0].options.qs, undefined);
+		assert.equal(item.json.status, 'deleted');
+		assert.equal(item.json.deleted, true);
+
+		const calendarOnly = executeContext(
+			{ resource: 'post', operation: 'delete', postId: 'p1', removeFromCalendarOnly: true },
+			() => ok({ deleted: true, status: 'deleted', removedFromCalendarOnly: true }),
+		);
+		await node.execute.call(calendarOnly.context as unknown as IExecuteFunctions);
+		assert.deepEqual(calendarOnly.calls[0].options.qs, { removeFromCalendarOnly: 'true' });
+	});
+
+	it('explains a published post refused without Remove From Calendar Only', async () => {
+		const { context } = executeContext({ resource: 'post', operation: 'delete', postId: 'p1' }, () =>
+			fail(409, { code: 'post_published', message: 'This post is already live.' }),
+		);
+		await assert.rejects(
+			node.execute.call(context as unknown as IExecuteFunctions),
+			(e: unknown) => {
+				const err = e as Error & { description?: string };
+				return /already live/.test(err.message) && /Remove From Calendar Only/.test(err.description ?? '');
+			},
+		);
+	});
+
 	it('needs the period when no Day is set', async () => {
 		const { context, calls } = executeContext(
 			{ resource: 'post', operation: 'getAll', returnAll: true, filters: {} },

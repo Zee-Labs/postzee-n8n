@@ -72,6 +72,12 @@ Under **Options** you can add a thread or comments, Postzee tags, link shortenin
 
 Media come from **Media > Upload** or from a finished generation: use the `mediaId` and `mediaUrl` fields of the result. Posts accept media URLs ending in `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.mp4`, `.mov` or `.webm`, in any letter case; a query string after the extension is ignored. The node stops with a clear message before calling the API when a URL has another ending.
 
+### Delete Post
+
+**Post > Delete** removes a scheduled post, a draft or a failed post on every channel it was scheduled to at the same time, so it is not published. A repeating post stops repeating.
+
+Postzee never deletes a post that is already live on a social network. Deleting a published post fails with "This post is already live on the social network"; turn on **Remove From Calendar Only (Published Posts)** to remove it from Postzee only (it stays live on the network). A post being published at that moment fails with "This post is being published right now": try again a minute later. Deleting the same post twice is not an error (`status: "already_deleted"`).
+
 ## How long-running AI jobs work
 
 Image, video and avatar generation run in the background in Postzee.

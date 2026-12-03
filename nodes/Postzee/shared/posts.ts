@@ -1,4 +1,5 @@
-import type { IDataObject } from 'n8n-workflow';
+import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
+import { NodeOperationError } from 'n8n-workflow';
 
 /** Reads one node parameter (the node passes getNodeParameter, tests pass a map). */
 export type ParamGetter = (name: string, fallback: unknown) => unknown;
@@ -272,7 +273,6 @@ export interface CreatePostInput {
 	shortLink: boolean;
 	tags: string[];
 	group?: string;
-	now?: Date;
 }
 
 const HAS_ZONE = /(Z|[+-]\d{2}:?\d{2})$/i;
@@ -323,11 +323,102 @@ export function toUtcIso(value: string, timeZone: string): string {
 	return new Date(utc).toISOString();
 }
 
+/** Error raised by normaliseScheduleDate; the message is shown to the user. */
+export class ScheduleDateError extends Error {}
+
+const SCHEDULE_DATE =
+	/^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?)(?:\s*(Z|[+-]\d{2}(?::?\d{2})?))?$/i;
+
+function isLuxonDateTime(value: unknown): value is { toISO: () => string | null } {
+	return (
+		value !== null &&
+		typeof value === 'object' &&
+		typeof (value as { toISO?: unknown }).toISO === 'function'
+	);
+}
+
+/**
+ * Turns the Date parameter of Post > Create into the value sent to Postzee.
+ *
+ * Postzee reads a date without an offset in the team's time zone (Settings >
+ * Preferences), so the node sends the wall clock the user chose and never
+ * converts it:
+ *
+ * - `2027-01-15T09:00`, `2027-01-15 09:00:30` -> sent as is (a space becomes
+ *   `T`): the team's local time.
+ * - A numeric offset (`-03:00`, `+0530`, `+05`) -> sent unchanged: an exact
+ *   instant.
+ * - A trailing `Z` (for example `{{ $now.toISO() }}` in a UTC workflow, or
+ *   `toISOString()`) -> `Z` becomes `+00:00`, because Postzee reads `Z` as the
+ *   team's local time but `+00:00` as exact UTC. The instant stays the one the
+ *   expression computed.
+ * - A Luxon DateTime or a JS Date returned by an expression is an instant: it
+ *   is sent as ISO with its offset (`+00:00` instead of `Z`).
+ * - The n8n date picker stores the digits the user clicked, without an offset
+ *   (`YYYY-MM-DDTHH:mm:ss` in n8n 1.x and 2.x). Those digits are exactly the
+ *   team wall clock the user means, so they are sent untouched.
+ * - An offset is never dropped, whether typed or computed: the help text
+ *   promises that `-03:00` is an exact instant and `+00:00` is UTC, and
+ *   dropping one would silently move the post when the workflow and the team
+ *   are in different zones.
+ *
+ * Throws ScheduleDateError for an empty value, a date without a time or an
+ * unreadable value.
+ */
+export function normaliseScheduleDate(value: unknown): string {
+	let text: string;
+	if (value instanceof Date) {
+		if (Number.isNaN(value.getTime())) throw new ScheduleDateError('The date is not valid');
+		text = value.toISOString().replace(/\.000Z$/, 'Z');
+	} else if (isLuxonDateTime(value)) {
+		const iso = value.toISO();
+		if (!iso) throw new ScheduleDateError('The date is not valid');
+		text = iso.replace(/\.000(?=Z|[+-])/, '');
+	} else if (typeof value === 'string') {
+		// A DateTime mixed with text in an expression reads "[DateTime: 2027-...]".
+		text = value.trim().replace(/^\[DateTime: (.*)\]$/, '$1');
+	} else if (value === undefined || value === null) {
+		text = '';
+	} else {
+		throw new ScheduleDateError('The date is not valid');
+	}
+
+	if (!text) throw new ScheduleDateError('A date and time are required');
+	const match = SCHEDULE_DATE.exec(text);
+	if (!match) {
+		if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+			throw new ScheduleDateError(`"${text}" has no time. Add one, for example ${text}T09:00`);
+		}
+		throw new ScheduleDateError(`"${text}" is not a valid date`);
+	}
+	const [, day, time, offset] = match;
+	const wallClock = `${day}T${time}`;
+	if (!offset) return wallClock;
+
+	if (/^z$/i.test(offset)) return `${wallClock}+00:00`;
+	return text;
+}
+
+/**
+ * Reads the Date of Post > Create as the team wall clock (or an exact instant
+ * when it carries an offset). See normaliseScheduleDate.
+ */
+export function readScheduleDate(this: IExecuteFunctions, name: string, i: number): string {
+	const raw = this.getNodeParameter(name, i, '') as unknown;
+	try {
+		return normaliseScheduleDate(raw);
+	} catch (error) {
+		// normaliseScheduleDate only throws ScheduleDateError (a message for the user).
+		throw new NodeOperationError(this.getNode(), (error as Error).message, {
+			itemIndex: i,
+			description:
+				"Use your Postzee team's time zone (Settings → Preferences), e.g. 2027-01-15T09:00. Add an offset like -03:00 for an exact instant; +00:00 means UTC.",
+		});
+	}
+}
+
 /** Builds the POST /posts body (modern `posts[].channel.id` shape). */
 export function buildCreatePostBody(input: CreatePostInput): IDataObject {
-	const date =
-		input.type === 'schedule' && input.date ? input.date : (input.now ?? new Date()).toISOString();
-
 	const post: IDataObject = {
 		channel: { id: input.channelId },
 		value: input.entries.map((entry) => ({
@@ -338,11 +429,14 @@ export function buildCreatePostBody(input: CreatePostInput): IDataObject {
 	};
 	if (input.group) post.group = input.group;
 
-	return {
+	const body: IDataObject = {
 		type: input.type,
 		shortLink: input.shortLink,
-		date,
-		tags: labelled(input.tags),
-		posts: [post],
 	};
+	// Only a scheduled post carries a date: "now" publishes at once and a draft
+	// has no publication time.
+	if (input.type === 'schedule' && input.date) body.date = input.date;
+	body.tags = labelled(input.tags);
+	body.posts = [post];
+	return body;
 }

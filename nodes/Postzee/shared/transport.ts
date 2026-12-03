@@ -9,10 +9,20 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError } from 'n8n-workflow';
 
+import { version as PACKAGE_VERSION } from '../../../package.json';
+
 export const POSTZEE_API_BASE_URL = 'https://api.postzee.app/public/v1';
 export const POSTZEE_APP_URL = 'https://postzee.app';
 export const POSTZEE_BILLING_URL = 'https://postzee.app/billing';
 export const POSTZEE_DOCS_URL = 'https://docs.postzee.app/integrations/n8n/overview';
+
+/**
+ * Sent on every request so Postzee knows which client and version wrote a
+ * date: from 3.2.0 the node sends team wall clocks and `+00:00` for UTC, never
+ * a bare `Z`. Older versions (no header) keep their legacy reading.
+ */
+export const POSTZEE_CLIENT_HEADER = 'x-postzee-client';
+export const POSTZEE_CLIENT = `n8n-nodes-postzee/${PACKAGE_VERSION}`;
 
 /** Requests to the API never wait longer than this (uploads get more time). */
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -174,6 +184,13 @@ export function mapPostzeeError(
 	} else if (statusCode === 404) {
 		message = 'The requested Postzee resource was not found';
 		description = apiMessage ?? 'Check the ID. It may have been deleted or belong to another team.';
+	} else if (statusCode === 409 && apiCode === 'post_published') {
+		message = 'This post is already live on the social network';
+		description =
+			'Postzee never deletes posts from the social networks. To remove it from Postzee only (it stays live on the network), turn "Remove From Calendar Only (Published Posts)" back on in Post > Delete.';
+	} else if (statusCode === 409 && apiCode === 'post_publishing') {
+		message = 'This post is being published right now';
+		description = 'Try again in a minute.';
 	} else if (statusCode === 406) {
 		message = 'This option is not available on your current Postzee plan';
 		description = apiMessage ?? `See ${POSTZEE_BILLING_URL}.`;
@@ -206,7 +223,7 @@ export function mapPostzeeError(
 	const bodyObj = asObject(body);
 	if (bodyObj) {
 		// Keep only the safe, user-facing parts of the answer.
-		for (const key of ['params', 'detail', 'url', 'maxBytes', 'gotBytes'] as const) {
+		for (const key of ['params', 'detail', 'url', 'maxBytes', 'gotBytes', 'publishedChannels'] as const) {
 			if (bodyObj[key] !== undefined) raw[key] = bodyObj[key] as JsonObject[keyof JsonObject];
 		}
 	}
@@ -256,7 +273,11 @@ export function buildRequestOptions(
 		returnFullResponse: true,
 		ignoreHttpStatusErrors: true,
 		timeout: options.isUpload ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS,
-		headers: { Accept: 'application/json', ...(options.headers ?? {}) },
+		headers: {
+			Accept: 'application/json',
+			...(options.headers ?? {}),
+			[POSTZEE_CLIENT_HEADER]: POSTZEE_CLIENT,
+		},
 	};
 	if (options.body !== undefined && method !== 'GET' && method !== 'DELETE') {
 		request.body = options.body as IHttpRequestOptions['body'];

@@ -1,10 +1,16 @@
 import { describe, it } from 'vitest';
-import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workflow';
+import type {
+	IDataObject,
+	IExecuteFunctions,
+	INodeParameters,
+	INodeProperties,
+} from 'n8n-workflow';
 import { NodeApiError } from 'n8n-workflow';
 
 import { Postzee } from '../nodes/Postzee/Postzee.node';
 import { PostzeeApi } from '../credentials/PostzeeApi.credentials';
 import { assert, fail, fakeContext, fakeNode, ok } from './helpers';
+import pkg from '../package.json';
 
 const node = new Postzee();
 const description = node.description;
@@ -163,6 +169,10 @@ describe('credential', () => {
 		assert.equal(credential.test.request.baseURL, 'https://api.postzee.app/public/v1');
 		assert.equal(credential.test.request.url, '/is-connected');
 		assert.equal(credential.test.request.method, 'GET');
+		assert.equal(
+			(credential.test.request.headers as IDataObject)['x-postzee-client'],
+			`n8n-nodes-postzee/${pkg.version}`,
+		);
 		assert.equal(credential.properties[0].typeOptions?.password, true);
 		assert.match(credential.documentationUrl, /^https:\/\//);
 	});
@@ -187,8 +197,13 @@ function executeContext(
 			}
 			return value;
 		},
-		getNode: () => ({ ...fakeNode, typeVersion: (params.__version as number) ?? 2 }),
-		getTimezone: () => 'America/Sao_Paulo',
+		getNode: () => ({
+			...fakeNode,
+			typeVersion: (params.__version as number) ?? 2,
+			// Raw parameters as saved in the workflow ("=..." for an expression).
+			parameters: (params.__stored as INodeParameters) ?? {},
+		}),
+		getTimezone: () => (params.__timezone as string) ?? 'America/Sao_Paulo',
 		continueOnFail: () => continueOnFail,
 	});
 }
@@ -216,11 +231,233 @@ describe('execute (version 2)', () => {
 		const body = calls[0].options.body as IDataObject;
 		assert.equal(calls[0].options.method, 'POST');
 		assert.equal(calls[0].options.url, '/posts');
-		assert.equal(body.date, '2026-12-24T12:00:00.000Z');
+		// The picked digits are the team wall clock: no conversion.
+		assert.equal(body.date, '2026-12-24T09:00:00');
 		assert.equal(body.shortLink, true);
 		const post = (body.posts as IDataObject[])[0];
 		assert.deepEqual(post.channel, { id: 'ch1' });
 		assert.deepEqual(post.settings, { __type: 'linkedin' });
+	});
+
+	it('returns the free slot date as an exact UTC moment, safe to map into Create', async () => {
+		const { context } = executeContext(
+			{ resource: 'channel', operation: 'getFreeSlot', channelId: 'ch1' },
+			() =>
+				ok({
+					date: '2026-12-16T10:00:00',
+					local: '2026-12-16T07:00',
+					timezone: 'America/Sao_Paulo',
+					utcOffset: '-03:00',
+					utc: '2026-12-16T10:00:00.000Z',
+				}),
+		);
+		const [items] = await node.execute.call(context as unknown as IExecuteFunctions);
+		assert.equal(items[0].json.date, '2026-12-16T10:00:00.000Z');
+		assert.equal(items[0].json.local, '2026-12-16T07:00');
+		// An older API without `utc` keeps its answer unchanged.
+		const legacy = executeContext(
+			{ resource: 'channel', operation: 'getFreeSlot', channelId: 'ch1' },
+			() => ok({ date: '2026-12-16T10:00:00' }),
+		);
+		const [old] = await node.execute.call(legacy.context as unknown as IExecuteFunctions);
+		assert.equal(old[0].json.date, '2026-12-16T10:00:00');
+	});
+
+	describe('Post > Create date (3.2.0)', () => {
+		const create = (extra: IDataObject) =>
+			executeContext(
+				{
+					resource: 'post',
+					operation: 'create',
+					platform: 'linkedin',
+					channelId: 'ch1',
+					content: 'Hello',
+					media: {},
+					linkedinCarousel: false,
+					options: {},
+					...extra,
+				},
+				() => ok([{ postId: 'p1' }]),
+			);
+		const sentBody = async (extra: IDataObject) => {
+			const { context, calls } = create(extra);
+			await node.execute.call(context as unknown as IExecuteFunctions);
+			return calls[0].options.body as IDataObject;
+		};
+
+		it('sends the picked digits as the team wall clock, whatever the workflow zone', async () => {
+			for (const zone of ['America/Sao_Paulo', 'America/New_York', 'Pacific/Auckland', 'UTC']) {
+				const body = await sentBody({
+					postType: 'schedule',
+					date: '2027-01-15T09:00:00',
+					__timezone: zone,
+					__stored: { date: '2027-01-15T09:00:00' },
+				});
+				assert.equal(body.date, '2027-01-15T09:00:00', zone);
+			}
+		});
+
+		it("keeps a typed offset even when it is the workflow zone's own", async () => {
+			for (const [zone, date] of [
+				['America/New_York', '2027-01-15T09:00:00-05:00'],
+				['UTC', '2027-01-15T09:00:00+00:00'],
+			]) {
+				const body = await sentBody({
+					postType: 'schedule',
+					date,
+					__timezone: zone,
+					__stored: { date },
+				});
+				assert.equal(body.date, date, zone);
+			}
+		});
+
+		it('keeps the instant of an expression: offset unchanged, Z as +00:00', async () => {
+			const offset = await sentBody({
+				postType: 'schedule',
+				date: '2027-01-15T09:00:00.000-03:00',
+				__timezone: 'America/Sao_Paulo',
+				__stored: { date: '={{ $now.plus({ days: 1 }).toISO() }}' },
+			});
+			assert.equal(offset.date, '2027-01-15T09:00:00.000-03:00');
+			const zulu = await sentBody({
+				postType: 'schedule',
+				date: '2027-01-15T12:00:00.000Z',
+				__stored: { date: '={{ $json.when }}' },
+			});
+			assert.equal(zulu.date, '2027-01-15T12:00:00.000+00:00');
+		});
+
+		it('sends a Luxon DateTime or a Date from an expression with its offset', async () => {
+			const luxon = await sentBody({
+				postType: 'schedule',
+				// What a Luxon DateTime in Sao Paulo answers (n8n passes the object itself).
+				date: { isLuxonDateTime: true, toISO: () => '2027-01-15T09:00:00.000-03:00' },
+				__stored: { date: '={{ $now }}' },
+			});
+			assert.equal(luxon.date, '2027-01-15T09:00:00-03:00');
+			const js = await sentBody({
+				postType: 'schedule',
+				date: new Date('2027-01-15T12:00:00Z'),
+				__stored: { date: '={{ new Date() }}' },
+			});
+			assert.equal(js.date, '2027-01-15T12:00:00+00:00');
+		});
+
+		it('sends no date for "now" and drafts', async () => {
+			for (const postType of ['now', 'draft']) {
+				const body = await sentBody({ postType, date: '2027-01-15T09:00:00' });
+				assert.equal('date' in body, false, postType);
+				assert.equal(body.type, postType);
+			}
+		});
+
+		it('refuses a date without a time before calling the API', async () => {
+			const { context, calls } = create({ postType: 'schedule', date: '2027-01-15' });
+			await assert.rejects(
+				node.execute.call(context as unknown as IExecuteFunctions),
+				/has no time/,
+			);
+			assert.equal(calls.length, 0);
+		});
+
+		it('passes the scheduledFor echo of the API through untouched', async () => {
+			const scheduledFor = {
+				local: '2027-01-15T09:00',
+				timezone: 'America/Sao_Paulo',
+				utcOffset: '-03:00',
+				utc: '2027-01-15T12:00:00.000Z',
+				weekday: 'sexta-feira',
+				dateLabel: 'sexta-feira, 15/01/2027 às 09:00',
+				interpretation: 'team_local',
+				kind: 'wall_clock',
+				warnings: [],
+			};
+			const { context } = executeContext(
+				{
+					resource: 'post',
+					operation: 'create',
+					platform: 'linkedin',
+					channelId: 'ch1',
+					postType: 'schedule',
+					date: '2027-01-15T09:00:00',
+					content: 'Hello',
+					media: {},
+					linkedinCarousel: false,
+					options: {},
+				},
+				() => ok([{ postId: 'p1', scheduledFor }]),
+			);
+			const [items] = await node.execute.call(context as unknown as IExecuteFunctions);
+			assert.deepEqual(items[0].json, { postId: 'p1', scheduledFor });
+		});
+	});
+
+	it('asks for the posts of a team day with the Day filter', async () => {
+		const { context, calls } = executeContext(
+			{
+				resource: 'post',
+				operation: 'getAll',
+				returnAll: true,
+				filters: { day: '2027-01-15', customer: 'cu1' },
+			},
+			() => ok({ posts: [] }),
+		);
+		await node.execute.call(context as unknown as IExecuteFunctions);
+		assert.deepEqual(calls[0].options.qs, { day: '2027-01-15', customer: 'cu1' });
+
+		const older = executeContext(
+			{
+				resource: 'post',
+				operation: 'getAll',
+				returnAll: true,
+				filters: { day: '2027-01-15T00:00:00' },
+			},
+			() => ok({ posts: [] }),
+		);
+		await node.execute.call(older.context as unknown as IExecuteFunctions);
+		assert.deepEqual(older.calls[0].options.qs, { day: '2027-01-15' });
+	});
+
+	it('deletes a post; Remove From Calendar Only is on by default, off sends removeFromCalendarOnly=false', async () => {
+		const plain = executeContext({ resource: 'post', operation: 'delete', postId: 'p 1' }, () =>
+			ok({ deleted: true, status: 'deleted', postIds: ['p 1'] }),
+		);
+		const [[item]] = await node.execute.call(plain.context as unknown as IExecuteFunctions);
+		assert.equal(plain.calls[0].options.method, 'DELETE');
+		assert.equal(plain.calls[0].options.url, '/posts/p%201');
+		assert.deepEqual(plain.calls[0].options.qs, { removeFromCalendarOnly: 'true' });
+		assert.equal(item.json.status, 'deleted');
+		assert.equal(item.json.deleted, true);
+
+		const strict = executeContext(
+			{ resource: 'post', operation: 'delete', postId: 'p1', removeFromCalendarOnly: false },
+			() => ok({ deleted: true, status: 'deleted' }),
+		);
+		await node.execute.call(strict.context as unknown as IExecuteFunctions);
+		assert.deepEqual(strict.calls[0].options.qs, { removeFromCalendarOnly: 'false' });
+	});
+
+	it('explains a published post refused without Remove From Calendar Only', async () => {
+		const { context } = executeContext({ resource: 'post', operation: 'delete', postId: 'p1', removeFromCalendarOnly: false }, () =>
+			fail(409, { code: 'post_published', message: 'This post is already live.' }),
+		);
+		await assert.rejects(
+			node.execute.call(context as unknown as IExecuteFunctions),
+			(e: unknown) => {
+				const err = e as Error & { description?: string };
+				return /already live/.test(err.message) && /Remove From Calendar Only/.test(err.description ?? '');
+			},
+		);
+	});
+
+	it('needs the period when no Day is set', async () => {
+		const { context, calls } = executeContext(
+			{ resource: 'post', operation: 'getAll', returnAll: true, filters: {} },
+			() => ok({ posts: [] }),
+		);
+		await assert.rejects(node.execute.call(context as unknown as IExecuteFunctions), /startDate/);
+		assert.equal(calls.length, 0);
 	});
 
 	it('starts one separate job per image without waiting', async () => {
@@ -441,6 +678,15 @@ describe('execute (version 2, audit round 2)', () => {
 			channelName: 'Acme',
 			platform: 'x',
 		});
+	});
+
+	it('keeps the scheduledFor echo when simplifying', async () => {
+		const scheduledFor = { local: '2026-12-02T07:00', timezone: 'America/Sao_Paulo' };
+		const { context } = executeContext({ ...listParams, __version: 2.1 }, () =>
+			ok({ posts: [{ ...postList.posts[0], scheduledFor }] }),
+		);
+		const [items] = await node.execute.call(context as unknown as IExecuteFunctions);
+		assert.deepEqual(items[0].json.scheduledFor, scheduledFor);
 	});
 
 	it('keeps the raw answer on version 2 and when Simplify is off', async () => {
@@ -696,5 +942,34 @@ describe('execute (version 1)', () => {
 		assert.equal(items[0].json.postId, 'p9');
 		const body = calls[0].options.body as IDataObject;
 		assert.deepEqual((body.posts as IDataObject[])[0].settings, { __type: 'wrapcast' });
+		assert.equal('date' in body, false);
+	});
+
+	it('sends the scheduled date as the team wall clock, Z as +00:00', async () => {
+		const send = async (date: string, stored: string) => {
+			const { context, calls } = executeContext(
+				{
+					__version: 1,
+					__stored: { date: stored },
+					operation: 'createPost',
+					type: 'schedule',
+					date,
+					shortLink: false,
+					platform: 'x',
+					channel: 'ch9',
+					group: '',
+					tags: {},
+					contentItems: { contentItem: [{ content: 'gm', id: '', image: {} }] },
+				},
+				() => ok([{ postId: 'p9' }]),
+			);
+			await node.execute.call(context as unknown as IExecuteFunctions);
+			return (calls[0].options.body as IDataObject).date;
+		};
+		assert.equal(await send('2027-01-15T09:00:00', '2027-01-15T09:00:00'), '2027-01-15T09:00:00');
+		assert.equal(
+			await send('2027-01-15T12:00:00.000Z', '={{ $json.when }}'),
+			'2027-01-15T12:00:00.000+00:00',
+		);
 	});
 });

@@ -39,7 +39,7 @@ export const postOperations: INodeProperties[] = [
 			{
 				name: 'Delete',
 				value: 'delete',
-				description: 'Delete a post and the other posts of its group',
+				description: 'Delete a scheduled post, draft or failed post on every channel of its send',
 				action: 'Delete a post',
 			},
 			{
@@ -101,7 +101,8 @@ const createFields: INodeProperties[] = [
 		default: '',
 		required: true,
 		displayOptions: showFor(['create'], { postType: ['schedule'] }),
-		description: 'When to publish. Dates without a time zone use the workflow time zone.',
+		description:
+			"Date and time in your Postzee team's time zone (Settings → Preferences), e.g. 2027-01-15T09:00. A value with an offset (-03:00, +00:00 or Z for UTC) is always sent as that exact instant, also when it is the workflow's own offset. Expressions such as {{ $now.plus({ days: 1 }) }} carry the workflow time zone's offset; for the team's local time, drop it: {{ $now.plus({ days: 1 }).set({ hour: 9, minute: 0 }).toFormat(\"yyyy-MM-dd'T'HH:mm\") }}.",
 	},
 	{
 		displayName: 'Content',
@@ -874,11 +875,20 @@ export const postFields: INodeProperties[] = [
 	},
 	{
 		displayName:
-			'This deletes every post of the same group (for example the same message on several channels)',
+			'This deletes the post on every channel it was scheduled to at the same time. Postzee never deletes a post that is already live on a social network.',
 		name: 'deleteNotice',
 		type: 'notice',
 		default: '',
 		displayOptions: showFor(['delete']),
+	},
+	{
+		displayName: 'Remove From Calendar Only (Published Posts)',
+		name: 'removeFromCalendarOnly',
+		type: 'boolean',
+		default: true,
+		displayOptions: showFor(['delete']),
+		description:
+			'Whether to remove a post that is already published from the Postzee calendar (it stays live on the social network). Turn it off to have deleting a published post fail with "already live" instead.',
 	},
 
 	{
@@ -886,18 +896,17 @@ export const postFields: INodeProperties[] = [
 		name: 'startDate',
 		type: 'dateTime',
 		default: '',
-		required: true,
 		displayOptions: showFor(['getAll']),
-		description: 'Start of the period. Dates without a time zone use the workflow time zone.',
+		description:
+			'Start of the period. Dates without a time zone use the workflow time zone. Not needed when the Day filter is set.',
 	},
 	{
 		displayName: 'End Date',
 		name: 'endDate',
 		type: 'dateTime',
 		default: '',
-		required: true,
 		displayOptions: showFor(['getAll']),
-		description: 'End of the period',
+		description: 'End of the period. Not needed when the Day filter is set.',
 	},
 	{
 		displayName: 'Return All',
@@ -933,6 +942,16 @@ export const postFields: INodeProperties[] = [
 				default: '',
 				description:
 					'Only posts of channels assigned to this customer. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+			},
+			{
+				displayName: 'Day',
+				name: 'day',
+				type: 'dateTime',
+				typeOptions: { dateOnly: true },
+				default: '',
+				placeholder: 'e.g. 2027-01-15',
+				description:
+					"Only posts of this day in your Postzee team's time zone (Settings → Preferences), as YYYY-MM-DD. Start Date and End Date are then not needed.",
 			},
 		],
 	},

@@ -5,6 +5,8 @@ import type {
 	INodeProperties,
 } from 'n8n-workflow';
 
+import { version as PACKAGE_VERSION } from '../package.json';
+
 export class PostzeeApi implements ICredentialType {
 	name = 'postzeeApi';
 
@@ -41,6 +43,7 @@ export class PostzeeApi implements ICredentialType {
 			baseURL: 'https://api.postzee.app/public/v1',
 			url: '/is-connected',
 			method: 'GET',
+			headers: { 'x-postzee-client': `n8n-nodes-postzee/${PACKAGE_VERSION}` },
 		},
 		rules: [
 			{

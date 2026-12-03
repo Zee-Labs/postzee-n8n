@@ -20,7 +20,7 @@ Needs the Postzee API update that reads dates in the team's time zone (optional 
 
 ### Added
 
-- **Post > Delete**: **Remove From Calendar Only (Published Posts)** option. A post already live on a social network is never deleted there: with the option on, it only leaves the Postzee calendar; with it off, deleting it fails with "This post is already live on the social network".
+- **Post > Delete**: **Remove From Calendar Only (Published Posts)** option, on by default (same as before: a published post leaves the Postzee calendar and stays live on the network; the result now says so with `removedFromCalendarOnly: true` and `publishedChannels`). Turn it off to have deleting a published post fail with "This post is already live on the social network" instead.
 - **Post > Get Many**: **Day** filter (`YYYY-MM-DD`, a day in your team's time zone). Start Date and End Date are not needed when it is set.
 - Created and listed posts include `scheduledFor` from Postzee (team wall clock, time zone, offset, UTC, weekday and label), also with **Simplify** on.
 

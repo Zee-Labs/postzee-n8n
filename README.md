@@ -76,7 +76,7 @@ Media come from **Media > Upload** or from a finished generation: use the `media
 
 **Post > Delete** removes a scheduled post, a draft or a failed post on every channel it was scheduled to at the same time, so it is not published. A repeating post stops repeating.
 
-Postzee never deletes a post that is already live on a social network. Deleting a published post fails with "This post is already live on the social network"; turn on **Remove From Calendar Only (Published Posts)** to remove it from Postzee only (it stays live on the network). A post being published at that moment fails with "This post is being published right now": try again a minute later. Deleting the same post twice is not an error (`status: "already_deleted"`).
+Postzee never deletes a post that is already live on a social network. By default, deleting a published post removes it from Postzee only (it stays live on the network) and the result says so (`removedFromCalendarOnly: true`, `publishedChannels`). Turn off **Remove From Calendar Only (Published Posts)** to have it fail with "This post is already live on the social network" instead. A post being published at that moment fails with "This post is being published right now": try again a minute later. Deleting the same post twice is not an error (`status: "already_deleted"`).
 
 ## How long-running AI jobs work
 

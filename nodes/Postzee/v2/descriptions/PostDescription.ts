@@ -885,10 +885,10 @@ export const postFields: INodeProperties[] = [
 		displayName: 'Remove From Calendar Only (Published Posts)',
 		name: 'removeFromCalendarOnly',
 		type: 'boolean',
-		default: false,
+		default: true,
 		displayOptions: showFor(['delete']),
 		description:
-			'Whether to remove a post that is already published from the Postzee calendar. It stays live on the social network. When off, deleting a published post fails with "already live".',
+			'Whether to remove a post that is already published from the Postzee calendar (it stays live on the social network). Turn it off to have deleting a published post fail with "already live" instead.',
 	},
 
 	{

@@ -419,27 +419,27 @@ describe('execute (version 2)', () => {
 		assert.deepEqual(older.calls[0].options.qs, { day: '2027-01-15' });
 	});
 
-	it('deletes a post; Remove From Calendar Only sends removeFromCalendarOnly=true', async () => {
+	it('deletes a post; Remove From Calendar Only is on by default, off sends removeFromCalendarOnly=false', async () => {
 		const plain = executeContext({ resource: 'post', operation: 'delete', postId: 'p 1' }, () =>
 			ok({ deleted: true, status: 'deleted', postIds: ['p 1'] }),
 		);
 		const [[item]] = await node.execute.call(plain.context as unknown as IExecuteFunctions);
 		assert.equal(plain.calls[0].options.method, 'DELETE');
 		assert.equal(plain.calls[0].options.url, '/posts/p%201');
-		assert.equal(plain.calls[0].options.qs, undefined);
+		assert.deepEqual(plain.calls[0].options.qs, { removeFromCalendarOnly: 'true' });
 		assert.equal(item.json.status, 'deleted');
 		assert.equal(item.json.deleted, true);
 
-		const calendarOnly = executeContext(
-			{ resource: 'post', operation: 'delete', postId: 'p1', removeFromCalendarOnly: true },
-			() => ok({ deleted: true, status: 'deleted', removedFromCalendarOnly: true }),
+		const strict = executeContext(
+			{ resource: 'post', operation: 'delete', postId: 'p1', removeFromCalendarOnly: false },
+			() => ok({ deleted: true, status: 'deleted' }),
 		);
-		await node.execute.call(calendarOnly.context as unknown as IExecuteFunctions);
-		assert.deepEqual(calendarOnly.calls[0].options.qs, { removeFromCalendarOnly: 'true' });
+		await node.execute.call(strict.context as unknown as IExecuteFunctions);
+		assert.deepEqual(strict.calls[0].options.qs, { removeFromCalendarOnly: 'false' });
 	});
 
 	it('explains a published post refused without Remove From Calendar Only', async () => {
-		const { context } = executeContext({ resource: 'post', operation: 'delete', postId: 'p1' }, () =>
+		const { context } = executeContext({ resource: 'post', operation: 'delete', postId: 'p1', removeFromCalendarOnly: false }, () =>
 			fail(409, { code: 'post_published', message: 'This post is already live.' }),
 		);
 		await assert.rejects(

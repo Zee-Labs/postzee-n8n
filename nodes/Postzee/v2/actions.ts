@@ -432,10 +432,12 @@ async function postAction(this: Ctx, operation: string, i: number): Promise<IDat
 		);
 	}
 	if (operation === 'delete') {
-		const calendarOnly = this.getNodeParameter('removeFromCalendarOnly', i, false) === true;
+		// On by default, like the API: a published post leaves the Postzee
+		// calendar only. Off: the API refuses it (409 post_published).
+		const calendarOnly = this.getNodeParameter('removeFromCalendarOnly', i, true) !== false;
 		const response = await postzeeApiRequest.call(this, 'DELETE', `/posts/${postId}`, {
 			itemIndex: i,
-			...(calendarOnly ? { qs: { removeFromCalendarOnly: 'true' } } : {}),
+			qs: { removeFromCalendarOnly: calendarOnly ? 'true' : 'false' },
 		});
 		const result = toObjects(response)[0];
 		return [{ ...result, success: true, deleted: true, postId: decodeURIComponent(postId) }];
